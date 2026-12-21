@@ -19,6 +19,21 @@ import type { ErrosConfiguracao } from '../state/setup';
 import type { EstadoPersistido } from '../state/state';
 import { decidirTelaInicial, formatarDataParaTela } from './fluxoInicial';
 import {
+  MENSAGEM_GRADE_COMPLETA_DEPOSITO,
+  MENSAGEM_SUGESTAO_INDISPONIVEL,
+  SINAIS_DEPOSITO,
+  cenaDepositoInicial,
+  despacharAcaoNoDeposito,
+  montarResumoDeposito,
+} from './fluxoDeposito';
+import type {
+  AcaoDeposito,
+  CelebracaoDeposito,
+  CenaDeposito,
+  ResumoDeposito,
+} from './fluxoDeposito';
+import type { SinalValor } from '../domain/suggestion';
+import {
   FILTROS_GRADE,
   cenaGradeInicial,
   despacharAcaoNaGrade,
@@ -175,23 +190,17 @@ function montarCartaoSugestao(resumo: ResumoProgresso): HTMLElement {
   );
 }
 
-function montarAcoes(aoAbrirGrade: () => void): HTMLElement {
-  const notaDeposito = criar('p', { class: 'nota-acao', role: 'status', hidden: true }, [
-    'O depósito guiado chega na próxima etapa. A sugestão de hoje já está aqui em cima.',
-  ]);
+function montarAcoes(aoAbrirGrade: () => void, aoAbrirDeposito: () => void): HTMLElement {
   const botaoDepositar = criar('button', { type: 'button', class: 'botao-principal' }, [
     'Depositar hoje',
   ]);
-  botaoDepositar.addEventListener('click', () => {
-    notaDeposito.hidden = false;
-  });
+  botaoDepositar.addEventListener('click', aoAbrirDeposito);
   const botaoGrade = criar('button', { type: 'button', class: 'botao-secundario' }, [
     'Ver a grade',
   ]);
   botaoGrade.addEventListener('click', aoAbrirGrade);
   return criar('section', { class: 'acoes', 'aria-label': 'Próximo passo' }, [
     botaoDepositar,
-    notaDeposito,
     botaoGrade,
     criar('button', { type: 'button', class: 'botao-secundario', disabled: true }, [
       'Compartilhar progresso',
@@ -402,6 +411,8 @@ function montarTelaProgresso(
   resumo: ResumoProgresso,
   avisoGravacao: string | null,
   aoAbrirGrade: () => void,
+  aoAbrirDeposito: () => void,
+  mensagemRetorno: string | null = null,
 ): HTMLElement {
   const cabecalho = criar('header', { class: 'cabecalho cabecalho-progresso' }, [
     criar('p', { class: 'marca' }, ['Desafio 365']),
@@ -419,10 +430,15 @@ function montarTelaProgresso(
       criar('p', { class: 'aviso-salvamento', role: 'alert' }, [avisoGravacao]),
     );
   }
+  if (mensagemRetorno !== null) {
+    conteudo.push(
+      criar('p', { class: 'retorno-calmo', role: 'status' }, [mensagemRetorno]),
+    );
+  }
   conteudo.push(
     montarCartaoProgresso(resumo),
     montarCartaoSugestao(resumo),
-    montarAcoes(aoAbrirGrade),
+    montarAcoes(aoAbrirGrade, aoAbrirDeposito),
     montarCartaoMedia(resumo),
     montarCartaoSequencia(resumo),
     montarCartaoNivel(resumo),
@@ -433,6 +449,289 @@ function montarTelaProgresso(
     ]),
   );
   return criar('main', { class: 'shell tela-progresso' }, conteudo);
+}
+
+interface AcoesCartaoEscolhaDeposito {
+  readonly aoEscolherSinal: (sinal: SinalValor) => void;
+  readonly aoConfirmar: () => void;
+  readonly aoAdiar: () => void;
+}
+
+function montarCartaoEscolhaDeposito(
+  cena: CenaDeposito,
+  resumo: ResumoDeposito,
+  acoes: AcoesCartaoEscolhaDeposito,
+): HTMLElement {
+  const conteudo: Array<Node | string> = [
+    criar('h2', { id: 'titulo-escolha-deposito' }, ['Quanto você vai guardar hoje?']),
+    criar('p', { class: 'apoio' }, [
+      'Escolha quanto quer guardar hoje. Nada é riscado antes de confirmar.',
+    ]),
+  ];
+
+  const grupoSinais = criar('div', {
+    class: 'sinais-deposito',
+    role: 'group',
+    'aria-label': 'Sugestão de hoje',
+  });
+  for (const opcao of SINAIS_DEPOSITO) {
+    const ativo = opcao.id === cena.sinal;
+    const botao = criar('button', {
+      type: 'button',
+      class: `sinal-deposito${ativo ? ' sinal-deposito--ativo' : ''}`,
+      'data-sinal': opcao.id,
+      'aria-pressed': ativo ? 'true' : 'false',
+    }, [opcao.rotulo]);
+    botao.addEventListener('click', () => {
+      acoes.aoEscolherSinal(opcao.id);
+    });
+    grupoSinais.append(botao);
+  }
+  conteudo.push(grupoSinais);
+
+  if (resumo.sugestaoIndisponivel) {
+    conteudo.push(
+      criar('p', { class: 'aviso-deposito', role: 'status' }, [
+        MENSAGEM_SUGESTAO_INDISPONIVEL,
+      ]),
+    );
+  } else if (resumo.valoresLivres.length === 0) {
+    conteudo.push(
+      criar('p', { class: 'aviso-deposito', role: 'status' }, [
+        MENSAGEM_GRADE_COMPLETA_DEPOSITO,
+      ]),
+    );
+  } else if (resumo.sugestao !== null) {
+    conteudo.push(
+      criar('div', { class: 'sugestao-deposito' }, [
+        criar('p', { class: 'rotulo' }, ['Sugestão de hoje']),
+        criar('p', { class: 'valor-sugerido' }, [formatarReais(resumo.sugestao.valor)]),
+        criar('p', { class: 'motivo-sugestao' }, [resumo.sugestao.motivo]),
+      ]),
+      criar('p', { class: 'dica' }, [
+        'É só uma recomendação: você pode escolher qualquer valor livre.',
+      ]),
+    );
+  } else {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'Escolha um valor livre abaixo para depositar hoje.',
+      ]),
+    );
+  }
+
+  if (resumo.selecao !== null) {
+    const origem =
+      resumo.selecao.origem === 'sugestao' ? 'Sugestão de hoje' : 'Escolha manual';
+    conteudo.push(
+      criar('div', {
+        class: 'deposito-escolhido',
+        id: 'deposito-escolhido',
+        role: 'status',
+      }, [
+        criar('span', { class: 'deposito-escolhido__rotulo' }, ['Valor escolhido']),
+        criar('strong', { class: 'deposito-escolhido__valor' }, [
+          formatarReais(resumo.selecao.valor),
+        ]),
+        criar('span', { class: 'deposito-escolhido__origem' }, [origem]),
+      ]),
+    );
+  } else if (resumo.valoresLivres.length > 0) {
+    conteudo.push(
+      criar('p', {
+        class: 'deposito-escolhido-vazio',
+        id: 'deposito-escolhido',
+        role: 'status',
+      }, ['Escolha um valor livre para depositar.']),
+    );
+  }
+
+  if (cena.aviso !== null) {
+    conteudo.push(
+      criar('p', { class: 'deposito-erro', role: 'alert' }, [cena.aviso.texto]),
+    );
+  }
+
+  const botaoConfirmar = criar('button', {
+    type: 'button',
+    class: 'botao-principal',
+    'aria-describedby': 'deposito-escolhido',
+  }, ['Depositei']);
+  if (resumo.selecao === null) {
+    botaoConfirmar.disabled = true;
+  }
+  botaoConfirmar.addEventListener('click', () => {
+    acoes.aoConfirmar();
+  });
+  const botaoAdiar = criar('button', {
+    type: 'button',
+    class: 'botao-secundario',
+  }, ['Adiar para amanhã']);
+  botaoAdiar.addEventListener('click', () => {
+    acoes.aoAdiar();
+  });
+  conteudo.push(
+    criar('div', { class: 'acoes-deposito' }, [botaoConfirmar, botaoAdiar]),
+    criar('p', { class: 'dica' }, [
+      'Adiar não risca nada e não muda seu progresso.',
+    ]),
+  );
+
+  return criar('section', {
+    class: 'cartao-deposito cartao-escolha-deposito',
+    'aria-labelledby': 'titulo-escolha-deposito',
+  }, conteudo);
+}
+
+function montarCartaoRitmoDeposito(resumo: ResumoDeposito): HTMLElement {
+  const conteudo: Array<Node | string> = [
+    criar('div', { class: 'deposito-guardado' }, [
+      criar('span', { class: 'deposito-guardado__rotulo' }, ['Já guardado']),
+      criar('strong', { class: 'deposito-guardado__valor' }, [
+        formatarReais(resumo.progresso.guardado),
+      ]),
+      criar('span', { class: 'deposito-guardado__contagem' }, [
+        `${resumo.progresso.quantidadeRiscada} de ${resumo.progresso.quantidadeTotal} valores`,
+      ]),
+    ]),
+    criar('h2', { class: 'rotulo', id: 'titulo-ritmo-deposito' }, ['Média diária restante']),
+  ];
+  const media = resumo.media;
+  if (media === null) {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'Não conseguimos calcular a média restante agora. Tente de novo em outro momento.',
+      ]),
+    );
+  } else if (media.situacao === 'prazo-encerrado') {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'O prazo do desafio terminou. O que você guardou continua aqui.',
+      ]),
+    );
+  } else if (media.situacao === 'grade-completa') {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'Você já riscou todos os valores deste desafio.',
+      ]),
+    );
+  } else {
+    conteudo.push(
+      criar('p', { class: 'valor-medio' }, [formatarReais(media.mediaRestante ?? 0)]),
+      criar('p', { class: 'dica' }, [
+        `${media.diasRestantes} ${pluralizar(media.diasRestantes, 'dia restante', 'dias restantes')}, contando hoje.`,
+      ]),
+    );
+  }
+  if (resumo.alertaAntiDesistencia !== null) {
+    conteudo.push(
+      criar('p', { class: 'alerta-calmo', role: 'status' }, [
+        resumo.alertaAntiDesistencia,
+      ]),
+    );
+  }
+  return criar('section', {
+    class: 'cartao-deposito cartao-ritmo-deposito',
+    'aria-labelledby': 'titulo-ritmo-deposito',
+  }, conteudo);
+}
+
+function montarCartaoLivresDeposito(
+  resumo: ResumoDeposito,
+  aoSelecionar: (valor: number) => void,
+): HTMLElement | null {
+  if (resumo.valoresLivres.length === 0) {
+    return null;
+  }
+  const grade = criar('div', {
+    class: 'grade-valores grade-deposito',
+    role: 'group',
+    'aria-label': 'Valores livres para escolher',
+  });
+  for (const valor of resumo.valoresLivres) {
+    const escolhido = resumo.selecao?.origem === 'manual' && resumo.selecao.valor === valor;
+    const conteudoCelula: Array<Node | string> = [
+      criar('span', { class: 'celula-grade__valor' }, [formatarReais(valor)]),
+    ];
+    if (escolhido) {
+      conteudoCelula.push(
+        criar('span', { class: 'celula-grade__marca' }, ['escolhido']),
+      );
+    }
+    const botao = criar('button', {
+      type: 'button',
+      class: `celula-grade celula-grade--livre${escolhido ? ' celula-grade--escolhido' : ''}`,
+      'data-valor': String(valor),
+      'data-estado': 'livre',
+      'aria-pressed': escolhido ? 'true' : 'false',
+      'aria-label': `${formatarReais(valor)}, livre${escolhido ? ', escolhido' : ''}`,
+    }, conteudoCelula);
+    botao.addEventListener('click', () => {
+      aoSelecionar(valor);
+    });
+    grade.append(botao);
+  }
+  return criar('section', {
+    class: 'cartao-deposito cartao-livres-deposito',
+    'aria-labelledby': 'titulo-livres-deposito',
+  }, [
+    criar('h2', { id: 'titulo-livres-deposito' }, ['Escolher outro valor livre']),
+    criar('p', { class: 'dica' }, [
+      'Toque em um valor para escolher. Nada é riscado até você confirmar.',
+    ]),
+    grade,
+  ]);
+}
+
+function montarCelebracaoDeposito(
+  celebracao: CelebracaoDeposito,
+  aoConcluir: () => void,
+): HTMLElement {
+  const conteudo: Array<Node | string> = [
+    criar('p', { class: 'celebracao__rotulo' }, ['Depósito de hoje']),
+    criar('h2', {
+      class: 'celebracao__titulo',
+      id: 'titulo-celebracao',
+      tabindex: '-1',
+    }, ['Valor riscado hoje']),
+    criar('p', { class: 'celebracao__destaque' }, [celebracao.destaque]),
+    criar('p', { class: 'celebracao__resumo' }, [celebracao.resumo]),
+  ];
+  if (celebracao.medalhas.length > 0) {
+    const lista = criar('ul', {
+      class: 'celebracao__medalhas',
+      'aria-label': 'Medalhas novas',
+    });
+    for (const medalha of celebracao.medalhas) {
+      lista.append(
+        criar('li', { class: 'celebracao__medalha' }, [medalha.mensagem]),
+      );
+    }
+    conteudo.push(lista);
+  }
+  if (celebracao.nivel !== null) {
+    conteudo.push(
+      criar('p', { class: 'celebracao__nivel' }, [celebracao.nivel.mensagem]),
+    );
+  }
+  if (celebracao.avisoCongelamento !== null) {
+    conteudo.push(
+      criar('p', { class: 'aviso-congelamento', role: 'status' }, [
+        celebracao.avisoCongelamento,
+      ]),
+    );
+  }
+  const botaoConcluir = criar('button', {
+    type: 'button',
+    class: 'botao-principal',
+  }, ['Ver meu progresso']);
+  botaoConcluir.addEventListener('click', aoConcluir);
+  conteudo.push(botaoConcluir);
+  return criar('section', {
+    class: `celebracao celebracao--${celebracao.tipo}`,
+    'aria-labelledby': 'titulo-celebracao',
+    'data-celebracao': celebracao.tipo,
+  }, conteudo);
 }
 
 /**
@@ -726,17 +1025,29 @@ export function iniciarApp(
     raiz.replaceChildren(criar('main', { class: 'shell tela-configuracao' }, [cabecalho, formulario]));
   };
 
-  const mostrarInicio = (estado: EstadoPersistido): void => {
+  const mostrarInicio = (
+    estado: EstadoPersistido,
+    mensagemRetorno: string | null = null,
+  ): void => {
     const aplicacao = aplicarSincronizacao(armazenamento, estado, hojeCivil(agora()));
     const avisoGravacao =
       aplicacao.gravacao !== null && !aplicacao.gravacao.ok
         ? aplicacao.gravacao.mensagem
         : null;
     raiz.replaceChildren(
-      montarTelaProgresso(aplicacao.resumo, avisoGravacao, () => {
-        mostrarGrade(aplicacao.estado);
-      }),
+      montarTelaProgresso(
+        aplicacao.resumo,
+        avisoGravacao,
+        () => {
+          mostrarGrade(aplicacao.estado);
+        },
+        () => {
+          mostrarDeposito(aplicacao.estado);
+        },
+        mensagemRetorno,
+      ),
     );
+    window.scrollTo(0, 0);
   };
 
   const mostrarGrade = (estadoInicial: EstadoPersistido): void => {
@@ -1032,6 +1343,128 @@ export function iniciarApp(
     ]);
     raiz.replaceChildren(main, dialogo);
     renderizar();
+  };
+
+  type FocoDeposito =
+    | { readonly tipo: 'sinal'; readonly sinal: SinalValor }
+    | { readonly tipo: 'valor'; readonly valor: number }
+    | { readonly tipo: 'celebracao' }
+    | { readonly tipo: 'inicio' };
+
+  const mostrarDeposito = (estadoInicial: EstadoPersistido): void => {
+    let cena: CenaDeposito = cenaDepositoInicial(estadoInicial, hojeCivil(agora()));
+
+    const botaoVoltar = criar('button', { type: 'button', class: 'botao-voltar' }, [
+      'Voltar ao progresso',
+    ]);
+    botaoVoltar.addEventListener('click', () => {
+      mostrarInicio(cena.estado);
+    });
+    const seloModo = criar('span', { class: 'selo-modo' }, [
+      estadoInicial.modo === '30' ? 'Desafio 30' : 'Desafio 365',
+    ]);
+    const titulo = criar('h1', { id: 'titulo-deposito', tabindex: '-1' }, [
+      'Depositar hoje',
+    ]);
+    const cabecalho = criar('header', { class: 'cabecalho cabecalho-deposito' }, [
+      botaoVoltar,
+      criar('p', { class: 'marca' }, ['Desafio 365']),
+      criar('div', { class: 'cabecalho-deposito__titulo' }, [titulo, seloModo]),
+    ]);
+    const corpo = criar('div', { class: 'conteudo-deposito' });
+    const main = criar('main', { class: 'shell tela-deposito' }, [
+      cabecalho,
+      corpo,
+      criar('p', { class: 'aviso-dinheiro' }, [
+        'Este aplicativo não guarda seu dinheiro, não faz pagamentos e não é banco. O depósito você faz na sua conta ou cofrinho.',
+      ]),
+    ]);
+    raiz.replaceChildren(main);
+    window.scrollTo(0, 0);
+
+    const focar = (foco: FocoDeposito | null): void => {
+      if (foco === null) {
+        return;
+      }
+      if (foco.tipo === 'inicio') {
+        titulo.focus();
+        return;
+      }
+      if (foco.tipo === 'celebracao') {
+        corpo.querySelector<HTMLElement>('#titulo-celebracao')?.focus();
+        return;
+      }
+      if (foco.tipo === 'sinal') {
+        corpo.querySelector<HTMLButtonElement>(`[data-sinal="${foco.sinal}"]`)?.focus();
+        return;
+      }
+      corpo.querySelector<HTMLButtonElement>(`[data-valor="${foco.valor}"]`)?.focus();
+    };
+
+    const renderizar = (foco: FocoDeposito | null): void => {
+      const hoje = hojeCivil(agora());
+      const resumo = montarResumoDeposito(cena, hoje);
+      seloModo.textContent = resumo.nomeModo;
+
+      if (cena.celebracao !== null) {
+        const celebracao = cena.celebracao;
+        corpo.replaceChildren(
+          montarCelebracaoDeposito(celebracao, () => {
+            mostrarInicio(cena.estado);
+          }),
+        );
+        focar({ tipo: 'celebracao' });
+        return;
+      }
+
+      const partes: HTMLElement[] = [
+        montarCartaoEscolhaDeposito(cena, resumo, {
+          aoEscolherSinal: (sinal) => {
+            despachar({ tipo: 'sinal', sinal, hoje: hojeCivil(agora()) }, {
+              tipo: 'sinal',
+              sinal,
+            });
+          },
+          aoConfirmar: () => {
+            despachar({ tipo: 'confirmar', hoje: hojeCivil(agora()) }, {
+              tipo: 'celebracao',
+            });
+          },
+          aoAdiar: () => {
+            const resultado = despacharAcaoNoDeposito(armazenamento, cena, {
+              tipo: 'adiar',
+            });
+            mostrarInicio(resultado.cena.estado, resultado.mensagem);
+          },
+        }),
+        montarCartaoRitmoDeposito(resumo),
+      ];
+      const cartaoLivres = montarCartaoLivresDeposito(resumo, (valor) => {
+        despachar({ tipo: 'selecionar', valor }, { tipo: 'valor', valor });
+      });
+      if (cartaoLivres !== null) {
+        partes.push(cartaoLivres);
+      }
+      corpo.replaceChildren(...partes);
+
+      if (foco !== null && foco.tipo === 'celebracao') {
+        const aviso = corpo.querySelector<HTMLElement>('.deposito-erro');
+        if (aviso !== null) {
+          aviso.tabIndex = -1;
+          aviso.focus();
+          return;
+        }
+      }
+      focar(foco);
+    };
+
+    const despachar = (acao: AcaoDeposito, foco: FocoDeposito | null): void => {
+      const resultado = despacharAcaoNoDeposito(armazenamento, cena, acao);
+      cena = resultado.cena;
+      renderizar(foco);
+    };
+
+    renderizar({ tipo: 'inicio' });
   };
 
   const mostrarCorrompido = (
