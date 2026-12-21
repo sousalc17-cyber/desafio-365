@@ -1,0 +1,38 @@
+:root {
+  /* Cores */
+  --cor-marca: #0e7c5a;
+  --cor-marca-escura: #0a5c43;
+  --cor-fundo: #f7f5ef;
+  --cor-superficie: #ffffff;
+  --cor-texto: #1c1b18;
+  --cor-texto-suave: #5b574e;
+  --cor-borda: #e4dfd3;
+  --cor-celebracao: #e8a317;
+
+  /* Tipografia */
+  --fonte-base: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --texto-xs: 0.75rem;
+  --texto-sm: 0.875rem;
+  --texto-md: 1rem;
+  --texto-lg: 1.25rem;
+  --texto-xl: 1.75rem;
+  --texto-2xl: 2.25rem;
+
+  /* Espaçamento */
+  --esp-1: 0.25rem;
+  --esp-2: 0.5rem;
+  --esp-3: 0.75rem;
+  --esp-4: 1rem;
+  --esp-5: 1.5rem;
+  --esp-6: 2rem;
+
+  /* Forma */
+  --raio-sm: 8px;
+  --raio-md: 14px;
+  --raio-lg: 20px;
+  --raio-pilula: 999px;
+  --sombra-card: 0 1px 2px rgba(28, 27, 24, 0.06), 0 4px 12px rgba(28, 27, 24, 0.06);
+
+  /* Toque */
+  --alvo-min: 44px;
+}

@@ -94,3 +94,39 @@ Primeiro risco · Três dias · Sete dias · Trinta valores · Primeiro R$ 100 �
 Grade riscável (365 e 30), sugestão do dia com motivo e botões pouco/normal/sobrou, progresso (guardado, %, X de N, média diária restante), sequência com recorde e congelamento, conquistas/medalhas, nível, missão semanal que expira sem penalidade, celebração leve, card de stories e dados apenas no navegador.
 
 Fora: login, servidor, Pix, grupo, ranking, anúncios, temporadas, avatar, moeda virtual, notificações push.
+
+---
+
+## Stack aprovada
+
+- **Vite** — servidor de desenvolvimento e build estático.
+- **TypeScript (strict)** — a lógica lida com dinheiro e datas; tipos evitam erro silencioso.
+- **CSS puro** com variáveis em `src/styles/tokens.css` — sem framework de UI.
+- **Vitest** — testes automatizados da lógica de domínio (`src/**/*.test.ts`), ambiente `node`.
+- Sem backend, sem login, sem banco de dados: dados só no navegador.
+
+## Comandos
+
+Requisitos: Node.js 20+ e npm. Na primeira vez, `npm install`.
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Sobe o servidor local (exposto na rede para testar no celular). |
+| `npm test` | Roda os testes uma vez. |
+| `npm run test:watch` | Roda os testes em modo observação. |
+| `npm run build` | Confere os tipos e gera o site estático em `dist/`. |
+| `npm run preview` | Serve o build de `dist/` localmente. |
+
+## Estrutura de pastas
+
+```
+public/            manifest, ícones
+src/
+  main.ts          entrada do app
+  styles/          tokens, base e componentes CSS
+  domain/          lógica pura do desafio e da gamificação (sem DOM)
+  state/           estado, persistência local, backup e seed
+  ui/              telas, componentes e compartilhamento
+```
+
+Cada pasta será preenchida pela issue correspondente; nesta fase (issue #2) só existe o esqueleto.

@@ -1,12 +1,24 @@
+# Dependências e build
 node_modules/
 dist/
 dist-ssr/
 coverage/
-*.local
+.vite/
+.netlify/
+*.tsbuildinfo
+
+# Ambiente e segredos (nunca versionar)
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+
+# Logs e temporários
 *.log
+npm-debug.log*
+
+# Sistema e editores (pessoais)
 .DS_Store
 Thumbs.db
 .idea/
