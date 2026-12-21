@@ -1,6 +1,6 @@
 import { diasNoMes, ehDataCivilValida, partesDaData, somarDias } from './dates';
 import { calcularProgresso } from './progress';
-import type { DataCivil, EstadoDesafio } from './types';
+import type { DataCivil, EstadoDesafio, Risco } from './types';
 
 /** Os três tipos de missão do protótipo. */
 export type TipoMissao = 'cinco-valores' | 'quatro-dias' | 'dia-de-pagamento';
@@ -20,27 +20,46 @@ export const META_QUATRO_DIAS = 4;
 export interface DefinicaoMissao {
   readonly tipo: TipoMissao;
   readonly titulo: string;
-  readonly descricao: string;
 }
 
-/** Títulos e descrições curtas no tom do README, por tipo de missão. */
+/** Títulos curtos no tom do README, por tipo de missão. */
 export const DEFINICOES_MISSAO: Readonly<Record<TipoMissao, DefinicaoMissao>> = Object.freeze({
-  'cinco-valores': Object.freeze({
-    tipo: 'cinco-valores',
-    titulo: 'Cinco valores',
-    descricao: 'Risque cinco valores em até sete dias.',
-  }),
-  'quatro-dias': Object.freeze({
-    tipo: 'quatro-dias',
-    titulo: 'Quatro dias',
-    descricao: 'Risque valores em quatro dias diferentes.',
-  }),
-  'dia-de-pagamento': Object.freeze({
-    tipo: 'dia-de-pagamento',
-    titulo: 'Dia de pagamento',
-    descricao: 'Num dia de pagamento, risque um valor acima da média restante.',
-  }),
+  'cinco-valores': Object.freeze({ tipo: 'cinco-valores', titulo: 'Cinco valores' }),
+  'quatro-dias': Object.freeze({ tipo: 'quatro-dias', titulo: 'Quatro dias' }),
+  'dia-de-pagamento': Object.freeze({ tipo: 'dia-de-pagamento', titulo: 'Dia de pagamento' }),
 });
+
+const NUMEROS_POR_EXTENSO = [
+  'zero',
+  'um',
+  'dois',
+  'três',
+  'quatro',
+  'cinco',
+  'seis',
+  'sete',
+  'oito',
+  'nove',
+  'dez',
+] as const;
+
+function numeroPorExtenso(valor: number): string {
+  return NUMEROS_POR_EXTENSO[valor] ?? String(valor);
+}
+
+/** Descrição curta que acompanha a meta atual da missão. */
+export function descricaoDaMissao(tipo: TipoMissao, meta: number): string {
+  if (tipo === 'cinco-valores') {
+    return `Risque ${numeroPorExtenso(meta)} ${meta === 1 ? 'valor' : 'valores'} em até sete dias.`;
+  }
+  if (tipo === 'quatro-dias') {
+    if (meta === 1) {
+      return 'Risque um valor em um dia.';
+    }
+    return `Risque valores em ${numeroPorExtenso(meta)} dias diferentes.`;
+  }
+  return 'Num dia de pagamento, risque um valor acima da média restante.';
+}
 
 export const MENSAGEM_MISSAO_CUMPRIDA = 'Missão cumprida. Boa semana de depósitos.';
 export const MENSAGEM_MISSAO_EXPIRADA =
@@ -74,7 +93,7 @@ export interface RegistroConquistaMissao {
 }
 
 export interface AvaliacaoMissao {
-  /** A missão selecionada e avaliada; null quando não restam valores livres. */
+  /** A missão selecionada e avaliada; null quando não há valores livres e a missão não foi cumprida. */
   readonly missao: Missao | null;
   /** Motivo estruturado quando nenhuma missão é gerada; null quando há missão. */
   readonly motivoSemMissao: 'sem-valores-livres' | null;
@@ -150,6 +169,8 @@ function idDaMissao(dataInicio: DataCivil, tipo: TipoMissao): string {
 /**
  * Escolhe o tipo da missão de forma determinística:
  * - Dia de pagamento na janela + algum valor livre acima da média restante → "Dia de pagamento".
+ * - Dia de pagamento na janela + um risco já feito nesse dia acima da média → mantém
+ *   "Dia de pagamento", mesmo que não sobre valor livre acima da média (grade completa).
  * - Caso contrário, alterna por paridade das missões encerradas:
  *   par → "Cinco valores"; ímpar → "Quatro dias".
  */
@@ -158,12 +179,17 @@ function selecionarTipo(
   dataFinal: DataCivil,
   diasDePagamento: readonly number[],
   livres: readonly number[],
+  riscosNaJanela: readonly Risco[],
   mediaRestante: number,
   missoesEncerradas: number,
 ): TipoMissao {
   const temDiaDePagamento = haDiaDePagamentoNaJanela(dataInicio, dataFinal, diasDePagamento);
   const temLivreAcimaDaMedia = livres.some((valor) => valor > mediaRestante);
-  if (temDiaDePagamento && temLivreAcimaDaMedia) {
+  const jaRiscouAcimaDaMediaNoPagamento = riscosNaJanela.some(
+    (risco) =>
+      ehDiaDePagamento(risco.data, diasDePagamento) && risco.valor > mediaRestante,
+  );
+  if (temDiaDePagamento && (temLivreAcimaDaMedia || jaRiscouAcimaDaMediaNoPagamento)) {
     return 'dia-de-pagamento';
   }
   return missoesEncerradas % 2 === 0 ? 'cinco-valores' : 'quatro-dias';
@@ -196,7 +222,9 @@ function validarDiasDePagamento(dias: readonly number[]): CodigoErroMissao | nul
  * - Riscos fora da janela ou com data futura em relação a hoje não contam.
  * - Vários riscos no mesmo dia contam um dia só em "Quatro dias".
  * - Meta nunca pede o impossível: com menos valores livres que a meta padrão, ela cai
- *   para a quantidade disponível; sem nenhum valor livre, nenhuma missão é gerada.
+ *   para a quantidade disponível e a descrição acompanha a meta. Sem nenhum valor livre,
+ *   só há missão se a missão da janela foi cumprida riscando os últimos valores.
+ * - A descrição é gerada conforme a meta atual, no mesmo tom.
  * - Missão cumprida devolve o registro para a conquista "Missão cumprida", sem contar
  *   a mesma missão duas vezes.
  * - Missão expirada não altera nada: é só um aviso neutro e gentil.
@@ -242,34 +270,24 @@ export function avaliarMissaoSemanal(entrada: EntradaMissao): ResultadoMissao {
   }
 
   const progresso = calcularProgresso(entrada.estado);
-  if (progresso.livres.length === 0) {
-    return {
-      ok: true,
-      avaliacao: {
-        missao: null,
-        motivoSemMissao: 'sem-valores-livres',
-        registroConquista: null,
-        mensagem: null,
-      },
-    };
-  }
-
   const dataFinal = somarDias(entrada.dataInicio, DURACAO_MISSAO_EM_DIAS - 1);
-  const tipo = selecionarTipo(
-    entrada.dataInicio,
-    dataFinal,
-    entrada.diasDePagamento,
-    progresso.livres,
-    entrada.mediaRestante,
-    missoesEncerradas,
-  );
-  const definicao = DEFINICOES_MISSAO[tipo];
 
   // Riscos dentro da janela e já ocorridos até hoje (datas futuras não contam).
   const riscosNaJanela = entrada.estado.riscos.filter(
     (risco) =>
       risco.data >= entrada.dataInicio && risco.data <= dataFinal && risco.data <= entrada.hoje,
   );
+
+  const tipo = selecionarTipo(
+    entrada.dataInicio,
+    dataFinal,
+    entrada.diasDePagamento,
+    progresso.livres,
+    riscosNaJanela,
+    entrada.mediaRestante,
+    missoesEncerradas,
+  );
+  const definicao = DEFINICOES_MISSAO[tipo];
 
   let progressoBruto: number;
   if (tipo === 'cinco-valores') {
@@ -299,9 +317,24 @@ export function avaliarMissaoSemanal(entrada: EntradaMissao): ResultadoMissao {
 
   const progressoAtual = Math.min(progressoBruto, meta);
   const falta = meta - progressoAtual;
+  const cumprida = meta > 0 && progressoBruto >= meta;
+
+  // Sem valores livres: a missão só continua existindo se foi cumprida na janela
+  // (ex.: riscando os últimos valores livres). Caso contrário, não há missão.
+  if (progresso.livres.length === 0 && !cumprida) {
+    return {
+      ok: true,
+      avaliacao: {
+        missao: null,
+        motivoSemMissao: 'sem-valores-livres',
+        registroConquista: null,
+        mensagem: null,
+      },
+    };
+  }
 
   let situacao: SituacaoMissao;
-  if (progressoBruto >= meta) {
+  if (cumprida) {
     situacao = 'cumprida';
   } else if (entrada.hoje > dataFinal) {
     situacao = 'expirada';
@@ -341,7 +374,7 @@ export function avaliarMissaoSemanal(entrada: EntradaMissao): ResultadoMissao {
         id,
         tipo,
         titulo: definicao.titulo,
-        descricao: definicao.descricao,
+        descricao: descricaoDaMissao(tipo, meta),
         dataInicio: entrada.dataInicio,
         dataFinal,
         meta,

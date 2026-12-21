@@ -8,6 +8,7 @@ import {
   MENSAGEM_MISSAO_CUMPRIDA,
   MENSAGEM_MISSAO_EXPIRADA,
   avaliarMissaoSemanal,
+  descricaoDaMissao,
 } from './mission';
 import type { AvaliacaoMissao, EntradaMissao, Missao, TipoMissao } from './mission';
 import { calcularProgresso, marcarValor } from './progress';
@@ -91,7 +92,7 @@ describe('seleção determinística dos três tipos de missão', () => {
     expect(missao.progresso).toBe(0);
     expect(missao.falta).toBe(1);
     expect(missao.situacao).toBe('em-andamento');
-    expect(missao.descricao).toBe(DEFINICOES_MISSAO['dia-de-pagamento'].descricao);
+    expect(missao.descricao).toBe(descricaoDaMissao('dia-de-pagamento', 1));
     expect(DURACAO_MISSAO_EM_DIAS).toBe(7);
   });
 
@@ -731,24 +732,270 @@ describe('bordas: janela, meta reduzida, grade completa e modos', () => {
   });
 });
 
+describe('cumprir riscando os últimos valores livres e descrição pela meta', () => {
+  it('Cinco valores com meta reduzida: riscar os últimos livres completa a grade e cumpre a missão', () => {
+    // 27 valores riscados antes da janela: restam 3 livres (28, 29 e 30).
+    const antes = estadoComValores('30', Array.from({ length: 27 }, (_, indice) => indice + 1));
+    const inicio = avaliar(base({ estado: antes, hoje: '2026-03-02' }));
+    expect(inicio.missao?.tipo).toBe('cinco-valores');
+    expect(inicio.missao?.meta).toBe(3);
+    expect(inicio.missao?.descricao).toBe('Risque três valores em até sete dias.');
+    expect(inicio.missao?.situacao).toBe('em-andamento');
+
+    const completo = marcar(
+      marcar(marcar(antes, '2026-03-02', [28]), '2026-03-03', [29]),
+      '2026-03-04',
+      [30],
+    );
+    expect(calcularProgresso(completo).livres).toEqual([]);
+    expect(calcularProgresso(completo).quantidadeRiscada).toBe(30);
+
+    const cumprida = avaliar(base({ estado: completo, hoje: '2026-03-04' }));
+    expect(cumprida.motivoSemMissao).toBeNull();
+    expect(cumprida.missao?.id).toBe('missao-2026-03-02-cinco-valores');
+    expect(cumprida.missao?.tipo).toBe('cinco-valores');
+    expect(cumprida.missao?.meta).toBe(3);
+    expect(cumprida.missao?.progresso).toBe(3);
+    expect(cumprida.missao?.falta).toBe(0);
+    expect(cumprida.missao?.situacao).toBe('cumprida');
+    expect(cumprida.missao?.descricao).toBe('Risque três valores em até sete dias.');
+    expect(cumprida.mensagem).toBe(MENSAGEM_MISSAO_CUMPRIDA);
+    expect(cumprida.registroConquista).toEqual({
+      idMissao: 'missao-2026-03-02-cinco-valores',
+      missoesCumpridas: 1,
+      jaRegistrada: false,
+      idsMissoesCumpridas: ['missao-2026-03-02-cinco-valores'],
+    });
+
+    // Reavaliar com o id já registrado não incrementa o contador outra vez.
+    const reavaliada = avaliar(
+      base({
+        estado: completo,
+        hoje: '2026-03-04',
+        missoesCumpridas: cumprida.registroConquista?.missoesCumpridas ?? 0,
+        idsMissoesCumpridas: cumprida.registroConquista?.idsMissoesCumpridas,
+      }),
+    );
+    expect(reavaliada.missao?.situacao).toBe('cumprida');
+    expect(reavaliada.mensagem).toBe(MENSAGEM_MISSAO_CUMPRIDA);
+    expect(reavaliada.registroConquista).toEqual({
+      idMissao: 'missao-2026-03-02-cinco-valores',
+      missoesCumpridas: 1,
+      jaRegistrada: true,
+      idsMissoesCumpridas: ['missao-2026-03-02-cinco-valores'],
+    });
+
+    // Continua cumprida depois do fim da janela, mesmo com a grade completa.
+    const depois = avaliar(base({ estado: completo, hoje: '2026-03-20' }));
+    expect(depois.missao?.situacao).toBe('cumprida');
+    expect(depois.mensagem).toBe(MENSAGEM_MISSAO_CUMPRIDA);
+  });
+
+  it('Quatro dias com meta reduzida: riscar os últimos livres em dias diferentes cumpre a missão', () => {
+    const antes = estadoComValores('30', Array.from({ length: 27 }, (_, indice) => indice + 1));
+    const inicio = avaliar(base({ estado: antes, hoje: '2026-03-02', missoesEncerradas: 1 }));
+    expect(inicio.missao?.tipo).toBe('quatro-dias');
+    expect(inicio.missao?.meta).toBe(3);
+    expect(inicio.missao?.descricao).toBe('Risque valores em três dias diferentes.');
+    expect(inicio.missao?.situacao).toBe('em-andamento');
+
+    const completo = marcar(
+      marcar(marcar(antes, '2026-03-02', [28]), '2026-03-03', [29]),
+      '2026-03-05',
+      [30],
+    );
+    expect(calcularProgresso(completo).livres).toEqual([]);
+
+    const cumprida = avaliar(
+      base({ estado: completo, hoje: '2026-03-05', missoesEncerradas: 1 }),
+    );
+    expect(cumprida.motivoSemMissao).toBeNull();
+    expect(cumprida.missao?.id).toBe('missao-2026-03-02-quatro-dias');
+    expect(cumprida.missao?.tipo).toBe('quatro-dias');
+    expect(cumprida.missao?.meta).toBe(3);
+    expect(cumprida.missao?.progresso).toBe(3);
+    expect(cumprida.missao?.falta).toBe(0);
+    expect(cumprida.missao?.situacao).toBe('cumprida');
+    expect(cumprida.missao?.descricao).toBe('Risque valores em três dias diferentes.');
+    expect(cumprida.mensagem).toBe(MENSAGEM_MISSAO_CUMPRIDA);
+    expect(cumprida.registroConquista).toEqual({
+      idMissao: 'missao-2026-03-02-quatro-dias',
+      missoesCumpridas: 1,
+      jaRegistrada: false,
+      idsMissoesCumpridas: ['missao-2026-03-02-quatro-dias'],
+    });
+
+    const reavaliada = avaliar(
+      base({
+        estado: completo,
+        hoje: '2026-03-05',
+        missoesEncerradas: 1,
+        missoesCumpridas: 1,
+        idsMissoesCumpridas: cumprida.registroConquista?.idsMissoesCumpridas,
+      }),
+    );
+    expect(reavaliada.missao?.situacao).toBe('cumprida');
+    expect(reavaliada.registroConquista?.missoesCumpridas).toBe(1);
+    expect(reavaliada.registroConquista?.jaRegistrada).toBe(true);
+  });
+
+  it('Dia de pagamento: riscar o último valor acima da média mantém o tipo e cumpre a missão', () => {
+    // 29 valores riscados antes da janela: resta só o 30, acima da média 10.
+    const antes = estadoComValores('30', Array.from({ length: 29 }, (_, indice) => indice + 1));
+    const inicio = avaliar(
+      base({ estado: antes, hoje: '2026-03-04', diasDePagamento: [5], mediaRestante: 10 }),
+    );
+    expect(inicio.missao?.tipo).toBe('dia-de-pagamento');
+    expect(inicio.missao?.situacao).toBe('em-andamento');
+    expect(inicio.missao?.progresso).toBe(0);
+    expect(inicio.missao?.falta).toBe(1);
+
+    // Risca o último livre no dia de pagamento: a grade completa e não sobra valor acima da média.
+    const completo = marcar(antes, '2026-03-05', [30]);
+    expect(calcularProgresso(completo).livres).toEqual([]);
+
+    const cumprida = avaliar(
+      base({ estado: completo, hoje: '2026-03-05', diasDePagamento: [5], mediaRestante: 10 }),
+    );
+    expect(cumprida.motivoSemMissao).toBeNull();
+    expect(cumprida.missao?.id).toBe('missao-2026-03-02-dia-de-pagamento');
+    expect(cumprida.missao?.tipo).toBe('dia-de-pagamento');
+    expect(cumprida.missao?.meta).toBe(1);
+    expect(cumprida.missao?.progresso).toBe(1);
+    expect(cumprida.missao?.falta).toBe(0);
+    expect(cumprida.missao?.situacao).toBe('cumprida');
+    expect(cumprida.mensagem).toBe(MENSAGEM_MISSAO_CUMPRIDA);
+    expect(cumprida.registroConquista).toEqual({
+      idMissao: 'missao-2026-03-02-dia-de-pagamento',
+      missoesCumpridas: 1,
+      jaRegistrada: false,
+      idsMissoesCumpridas: ['missao-2026-03-02-dia-de-pagamento'],
+    });
+
+    // Reavaliar depois do fim da janela não conta de novo.
+    const reavaliada = avaliar(
+      base({
+        estado: completo,
+        hoje: '2026-03-12',
+        diasDePagamento: [5],
+        mediaRestante: 10,
+        missoesCumpridas: 1,
+        idsMissoesCumpridas: cumprida.registroConquista?.idsMissoesCumpridas,
+      }),
+    );
+    expect(reavaliada.missao?.tipo).toBe('dia-de-pagamento');
+    expect(reavaliada.missao?.situacao).toBe('cumprida');
+    expect(reavaliada.registroConquista?.missoesCumpridas).toBe(1);
+    expect(reavaliada.registroConquista?.jaRegistrada).toBe(true);
+  });
+
+  it('grade completa sem cumprimento na janela continua sem missão', () => {
+    // Todos os valores riscados antes da janela: nada foi feito na janela.
+    const cheio = estadoComValores('30', gerarValores('30'));
+    const semCinco = avaliar(base({ estado: cheio, hoje: '2026-03-04' }));
+    expect(semCinco.missao).toBeNull();
+    expect(semCinco.motivoSemMissao).toBe('sem-valores-livres');
+    expect(semCinco.registroConquista).toBeNull();
+    expect(semCinco.mensagem).toBeNull();
+
+    // Mesmo com dia de pagamento na janela e média baixa, não há missão nem celebração.
+    const semPagamento = avaliar(
+      base({ estado: cheio, hoje: '2026-03-05', diasDePagamento: [5], mediaRestante: 0 }),
+    );
+    expect(semPagamento.missao).toBeNull();
+    expect(semPagamento.motivoSemMissao).toBe('sem-valores-livres');
+    expect(semPagamento.registroConquista).toBeNull();
+    expect(semPagamento.mensagem).toBeNull();
+
+    // Quatro dias: grade completa com os 2 últimos valores riscados no mesmo dia.
+    // A meta cai para 2 dias, o progresso é 1 dia só: missão não cumprida, sem missão.
+    const doisLivres = estadoComValores(
+      '30',
+      Array.from({ length: 28 }, (_, indice) => indice + 1),
+    );
+    const mesmoDia = marcar(marcar(doisLivres, '2026-03-02', [29]), '2026-03-02', [30]);
+    expect(calcularProgresso(mesmoDia).livres).toEqual([]);
+    const semQuatroDias = avaliar(
+      base({ estado: mesmoDia, hoje: '2026-03-02', missoesEncerradas: 1 }),
+    );
+    expect(semQuatroDias.missao).toBeNull();
+    expect(semQuatroDias.motivoSemMissao).toBe('sem-valores-livres');
+    expect(semQuatroDias.registroConquista).toBeNull();
+    expect(semQuatroDias.mensagem).toBeNull();
+  });
+
+  it('descrição acompanha a meta reduzida nos dois tipos numéricos e não muda em Dia de pagamento', () => {
+    expect(descricaoDaMissao('cinco-valores', 5)).toBe('Risque cinco valores em até sete dias.');
+    expect(descricaoDaMissao('cinco-valores', 4)).toBe('Risque quatro valores em até sete dias.');
+    expect(descricaoDaMissao('cinco-valores', 3)).toBe('Risque três valores em até sete dias.');
+    expect(descricaoDaMissao('cinco-valores', 2)).toBe('Risque dois valores em até sete dias.');
+    expect(descricaoDaMissao('cinco-valores', 1)).toBe('Risque um valor em até sete dias.');
+    expect(descricaoDaMissao('quatro-dias', 4)).toBe('Risque valores em quatro dias diferentes.');
+    expect(descricaoDaMissao('quatro-dias', 3)).toBe('Risque valores em três dias diferentes.');
+    expect(descricaoDaMissao('quatro-dias', 2)).toBe('Risque valores em dois dias diferentes.');
+    expect(descricaoDaMissao('quatro-dias', 1)).toBe('Risque um valor em um dia.');
+    expect(descricaoDaMissao('dia-de-pagamento', 1)).toBe(
+      'Num dia de pagamento, risque um valor acima da média restante.',
+    );
+
+    // Com 4 livres, a missão de Cinco valores mostra a descrição de quatro.
+    const quatroLivres = estadoComValores(
+      '30',
+      Array.from({ length: 26 }, (_, indice) => indice + 1),
+    );
+    const missaoQuatro = missaoDe(base({ estado: quatroLivres }));
+    expect(missaoQuatro.meta).toBe(4);
+    expect(missaoQuatro.descricao).toBe('Risque quatro valores em até sete dias.');
+    expect(missaoQuatro.descricao).not.toContain('cinco');
+
+    // Com 2 livres em Quatro dias, a descrição fala em dois dias.
+    const doisLivres = estadoComValores(
+      '30',
+      Array.from({ length: 28 }, (_, indice) => indice + 1),
+    );
+    const missaoDois = missaoDe(base({ estado: doisLivres, missoesEncerradas: 1 }));
+    expect(missaoDois.tipo).toBe('quatro-dias');
+    expect(missaoDois.meta).toBe(2);
+    expect(missaoDois.descricao).toBe('Risque valores em dois dias diferentes.');
+    expect(missaoDois.descricao).not.toContain('quatro');
+
+    // Com 1 livre em Quatro dias, a descrição fala em um valor em um dia.
+    const umLivre = estadoComValores(
+      '30',
+      Array.from({ length: 29 }, (_, indice) => indice + 1),
+    );
+    const missaoUm = missaoDe(base({ estado: umLivre, missoesEncerradas: 1 }));
+    expect(missaoUm.tipo).toBe('quatro-dias');
+    expect(missaoUm.meta).toBe(1);
+    expect(missaoUm.descricao).toBe('Risque um valor em um dia.');
+  });
+});
+
 describe('textos, entradas inválidas e pureza', () => {
   it('nenhuma descrição ou mensagem usa palavra proibida, culpa, dívida ou fracasso', () => {
     const textos: string[] = [
       MENSAGEM_MISSAO_CUMPRIDA,
       MENSAGEM_MISSAO_EXPIRADA,
-      ...Object.values(DEFINICOES_MISSAO).flatMap((definicao) => [
-        definicao.titulo,
-        definicao.descricao,
+      ...Object.values(DEFINICOES_MISSAO).map((definicao) => definicao.titulo),
+      ...[1, 2, 3, 4, 5].flatMap((meta) => [
+        descricaoDaMissao('cinco-valores', meta),
+        descricaoDaMissao('quatro-dias', meta),
+        descricaoDaMissao('dia-de-pagamento', meta),
       ]),
     ];
-    expect(textos).toHaveLength(8);
+    expect(textos).toHaveLength(20);
     for (const texto of textos) {
       expect(texto.length).toBeGreaterThan(0);
       expect(texto.length).toBeLessThanOrEqual(140);
       expect(texto).not.toMatch(PALAVRAS_PROIBIDAS);
     }
-    for (const definicao of Object.values(DEFINICOES_MISSAO)) {
-      expect(definicao.descricao.endsWith('.')).toBe(true);
+    const descricoes = [1, 2, 3, 4, 5].flatMap((meta) => [
+      descricaoDaMissao('cinco-valores', meta),
+      descricaoDaMissao('quatro-dias', meta),
+      descricaoDaMissao('dia-de-pagamento', meta),
+    ]);
+    for (const descricao of descricoes) {
+      expect(descricao.endsWith('.')).toBe(true);
     }
     expect(MENSAGEM_MISSAO_CUMPRIDA).toBe('Missão cumprida. Boa semana de depósitos.');
     expect(MENSAGEM_MISSAO_EXPIRADA).toBe(
