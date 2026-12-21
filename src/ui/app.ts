@@ -1,7 +1,7 @@
 import { hojeCivil } from '../domain/dates';
+import type { UnidadeProgresso } from '../domain/achievements';
 import { MODOS } from '../domain/grid';
 import { formatarReais } from '../domain/money';
-import { sugerirValorHoje } from '../domain/suggestion';
 import type { ModoDesafio } from '../domain/types';
 import {
   MENSAGEM_ARMAZENAMENTO_INDISPONIVEL,
@@ -18,6 +18,8 @@ import {
 import type { ErrosConfiguracao } from '../state/setup';
 import type { EstadoPersistido } from '../state/state';
 import { decidirTelaInicial, formatarDataParaTela } from './fluxoInicial';
+import { aplicarSincronizacao } from './resumoProgresso';
+import type { ResumoConquista, ResumoMissao, ResumoProgresso } from './resumoProgresso';
 
 type Atributos = Readonly<Record<string, string | boolean | undefined>>;
 
@@ -41,6 +43,385 @@ function criar<K extends keyof HTMLElementTagNameMap>(
     elemento.append(filho);
   }
   return elemento;
+}
+
+function pluralizar(quantidade: number, singular: string, plural: string): string {
+  return quantidade === 1 ? singular : plural;
+}
+
+function formatarPercentual(valor: number): string {
+  return `${String(valor).replace('.', ',')}%`;
+}
+
+function rotuloUnidade(unidade: UnidadeProgresso, quantidade: number): string {
+  switch (unidade) {
+    case 'reais':
+      return 'reais';
+    case 'valores':
+      return pluralizar(quantidade, 'valor', 'valores');
+    case 'dias':
+      return pluralizar(quantidade, 'dia', 'dias');
+    case 'missoes':
+      return pluralizar(quantidade, 'missão', 'missões');
+    case 'depositos':
+      return pluralizar(quantidade, 'depósito', 'depósitos');
+  }
+}
+
+function unidadeDaMissao(tipo: ResumoMissao['tipo'], quantidade: number): string {
+  if (tipo === 'cinco-valores') {
+    return pluralizar(quantidade, 'valor', 'valores');
+  }
+  if (tipo === 'quatro-dias') {
+    return pluralizar(quantidade, 'dia', 'dias');
+  }
+  return pluralizar(quantidade, 'dia de pagamento', 'dias de pagamento');
+}
+
+function fraseFaltaMissao(missao: ResumoMissao): string {
+  if (missao.falta === 0) {
+    return 'Meta cumprida.';
+  }
+  const verbo = missao.falta === 1 ? 'Falta' : 'Faltam';
+  return `${verbo} ${missao.falta} ${unidadeDaMissao(missao.tipo, missao.falta)}.`;
+}
+
+function formatarProgressoConquista(conquista: ResumoConquista): string {
+  if (conquista.unidade === 'reais') {
+    return `${formatarReais(conquista.progressoAtual)} de ${formatarReais(conquista.meta)}`;
+  }
+  return `${conquista.progressoAtual} de ${conquista.meta} ${rotuloUnidade(conquista.unidade, conquista.meta)}`;
+}
+
+function fraseFaltaConquista(conquista: ResumoConquista): string {
+  if (conquista.falta === 0) {
+    return 'Meta alcançada.';
+  }
+  const verbo = conquista.falta === 1 ? 'Falta' : 'Faltam';
+  if (conquista.unidade === 'reais') {
+    return `${verbo} ${formatarReais(conquista.falta)}.`;
+  }
+  return `${verbo} ${conquista.falta} ${rotuloUnidade(conquista.unidade, conquista.falta)}.`;
+}
+
+function criarBarraProgresso(percentual: number, rotulo: string): HTMLElement {
+  const limitado = Math.max(0, Math.min(100, percentual));
+  const barra = criar('div', {
+    class: 'barra-progresso',
+    role: 'progressbar',
+    'aria-label': rotulo,
+    'aria-valuemin': '0',
+    'aria-valuemax': '100',
+    'aria-valuenow': String(limitado),
+    'aria-valuetext': `${formatarPercentual(limitado)} da grade`,
+  });
+  const preenchimento = criar('span', { class: 'barra-progresso__preenchimento' });
+  preenchimento.style.width = `${limitado}%`;
+  barra.append(preenchimento);
+  return barra;
+}
+
+function montarCartaoProgresso(resumo: ResumoProgresso): HTMLElement {
+  return criar('section', { class: 'cartao-progresso', 'aria-labelledby': 'titulo-guardado' }, [
+    criar('h2', { class: 'rotulo', id: 'titulo-guardado' }, ['Guardado até agora']),
+    criar('p', { class: 'valor-guardado' }, [formatarReais(resumo.guardado)]),
+    criar('p', { class: 'contagem-valores' }, [
+      `${resumo.quantidadeRiscada} de ${resumo.quantidadeTotal} valores`,
+    ]),
+    criarBarraProgresso(resumo.percentual, 'Progresso da grade'),
+    criar('p', { class: 'percentual-grade' }, [
+      `${formatarPercentual(resumo.percentual)} da grade`,
+    ]),
+  ]);
+}
+
+function montarCartaoSugestao(resumo: ResumoProgresso): HTMLElement {
+  const conteudo: Array<Node | string> = [
+    criar('h2', { class: 'rotulo', id: 'titulo-sugestao' }, ['Sugestão de hoje']),
+  ];
+  if (resumo.sugestaoIndisponivel) {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'Não conseguimos calcular a sugestão de hoje agora. Tente de novo em outro momento.',
+      ]),
+    );
+  } else if (resumo.sugestao === null) {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'Você já riscou todos os valores deste desafio.',
+      ]),
+    );
+  } else {
+    conteudo.push(
+      criar('p', { class: 'valor-sugerido' }, [formatarReais(resumo.sugestao.valor)]),
+      criar('p', { class: 'motivo-sugestao' }, [resumo.sugestao.motivo]),
+      criar('p', { class: 'dica' }, [
+        'É só uma recomendação: você escolhe o valor livre que quiser.',
+      ]),
+    );
+  }
+  return criar(
+    'section',
+    { class: 'cartao-sugestao', 'aria-labelledby': 'titulo-sugestao' },
+    conteudo,
+  );
+}
+
+function montarAcoes(): HTMLElement {
+  const notaDeposito = criar('p', { class: 'nota-acao', role: 'status', hidden: true }, [
+    'O depósito guiado chega na próxima etapa. A sugestão de hoje já está aqui em cima.',
+  ]);
+  const botaoDepositar = criar('button', { type: 'button', class: 'botao-principal' }, [
+    'Depositar hoje',
+  ]);
+  botaoDepositar.addEventListener('click', () => {
+    notaDeposito.hidden = false;
+  });
+  return criar('section', { class: 'acoes', 'aria-label': 'Próximo passo' }, [
+    botaoDepositar,
+    notaDeposito,
+    criar('button', { type: 'button', class: 'botao-secundario', disabled: true }, [
+      'Ver a grade',
+    ]),
+    criar('button', { type: 'button', class: 'botao-secundario', disabled: true }, [
+      'Compartilhar progresso',
+    ]),
+    criar('p', { class: 'dica' }, [
+      'A grade e o compartilhamento chegam nas próximas etapas.',
+    ]),
+  ]);
+}
+
+function montarCartaoMedia(resumo: ResumoProgresso): HTMLElement {
+  const conteudo: Array<Node | string> = [
+    criar('h2', { id: 'titulo-media' }, ['Média diária restante']),
+  ];
+  const media = resumo.media;
+  if (media === null) {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'Não conseguimos calcular a média restante agora. Tente de novo em outro momento.',
+      ]),
+    );
+  } else if (media.situacao === 'prazo-encerrado') {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'O prazo do desafio terminou. O que você guardou continua aqui.',
+      ]),
+    );
+  } else if (media.situacao === 'grade-completa') {
+    conteudo.push(
+      criar('p', { class: 'valor-medio' }, [formatarReais(0)]),
+      criar('p', { class: 'dica' }, ['Você já riscou todos os valores deste desafio.']),
+    );
+  } else {
+    conteudo.push(
+      criar('p', { class: 'valor-medio' }, [formatarReais(media.mediaRestante ?? 0)]),
+      criar('p', { class: 'dica' }, [
+        `${media.diasRestantes} ${pluralizar(media.diasRestantes, 'dia restante', 'dias restantes')}, contando hoje.`,
+      ]),
+    );
+  }
+  if (media !== null && media.alerta !== null) {
+    conteudo.push(
+      criar('p', { class: 'alerta-calmo', role: 'status' }, [media.alerta.mensagem]),
+    );
+  }
+  return criar(
+    'section',
+    { class: 'card cartao-media', 'aria-labelledby': 'titulo-media' },
+    conteudo,
+  );
+}
+
+function montarCartaoSequencia(resumo: ResumoProgresso): HTMLElement {
+  const conteudo: Array<Node | string> = [
+    criar('h2', { id: 'titulo-sequencia' }, ['Sua sequência']),
+  ];
+  const sequencia = resumo.sequencia;
+  if (sequencia === null) {
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        'Não conseguimos calcular sua sequência agora. Tente de novo em outro momento.',
+      ]),
+    );
+  } else {
+    conteudo.push(
+      criar('div', { class: 'metricas' }, [
+        criar('div', { class: 'metrica' }, [
+          criar('span', { class: 'metrica__valor' }, [String(sequencia.sequenciaAtual)]),
+          criar('span', { class: 'metrica__rotulo' }, [
+            pluralizar(sequencia.sequenciaAtual, 'dia seguido', 'dias seguidos'),
+          ]),
+        ]),
+        criar('div', { class: 'metrica' }, [
+          criar('span', { class: 'metrica__valor' }, [String(sequencia.recorde)]),
+          criar('span', { class: 'metrica__rotulo' }, ['recorde']),
+        ]),
+        criar('div', { class: 'metrica' }, [
+          criar('span', { class: 'metrica__valor' }, [
+            String(sequencia.congelamentosDisponiveis),
+          ]),
+          criar('span', { class: 'metrica__rotulo' }, [
+            pluralizar(
+              sequencia.congelamentosDisponiveis,
+              'congelamento',
+              'congelamentos',
+            ),
+          ]),
+        ]),
+      ]),
+    );
+    if (sequencia.sequenciaAtual === 0 && sequencia.recorde > 0) {
+      conteudo.push(
+        criar('p', { class: 'dica' }, [
+          `Sua melhor sequência continua salva: ${sequencia.recorde} ${pluralizar(sequencia.recorde, 'dia', 'dias')}. Hoje começa outra.`,
+        ]),
+      );
+    } else if (sequencia.sequenciaAtual === 0) {
+      conteudo.push(
+        criar('p', { class: 'dica' }, ['Sua sequência começa com o primeiro risco.']),
+      );
+    }
+  }
+  if (resumo.avisoCongelamento !== null) {
+    conteudo.push(
+      criar('p', { class: 'aviso-congelamento', role: 'status' }, [
+        resumo.avisoCongelamento,
+      ]),
+    );
+  }
+  return criar(
+    'section',
+    { class: 'card cartao-sequencia', 'aria-labelledby': 'titulo-sequencia' },
+    conteudo,
+  );
+}
+
+function montarCartaoNivel(resumo: ResumoProgresso): HTMLElement {
+  const nivel = resumo.nivel;
+  const conteudo: Array<Node | string> = [
+    criar('h2', { id: 'titulo-nivel' }, [`Nível ${nivel.nivel}`]),
+  ];
+  if (nivel.proximoNivel === null || nivel.valoresParaProximoNivel === null) {
+    conteudo.push(criar('p', { class: 'motivo-sugestao' }, ['Nível máximo alcançado.']));
+  } else {
+    const valores = nivel.valoresParaProximoNivel;
+    conteudo.push(
+      criar('p', { class: 'motivo-sugestao' }, [
+        `${valores === 1 ? 'Falta' : 'Faltam'} ${valores} ${pluralizar(valores, 'valor', 'valores')} para o nível ${nivel.proximoNivel}.`,
+      ]),
+    );
+  }
+  return criar(
+    'section',
+    { class: 'card cartao-nivel', 'aria-labelledby': 'titulo-nivel' },
+    conteudo,
+  );
+}
+
+function montarCartaoMissao(resumo: ResumoProgresso): HTMLElement {
+  const conteudo: Array<Node | string> = [
+    criar('h2', { id: 'titulo-missao' }, ['Missão da semana']),
+  ];
+  if (resumo.missao === null) {
+    const texto =
+      resumo.motivoSemMissao === 'sem-valores-livres'
+        ? 'Sem missão agora: você já riscou todos os valores deste desafio.'
+        : 'Não conseguimos carregar a missão da semana agora. Tente de novo em outro momento.';
+    conteudo.push(criar('p', { class: 'motivo-sugestao' }, [texto]));
+  } else {
+    const missao = resumo.missao;
+    conteudo.push(
+      criar('p', { class: 'missao__titulo' }, [missao.titulo]),
+      criar('p', { class: 'missao__descricao' }, [missao.descricao]),
+      criar('p', { class: 'missao__progresso' }, [
+        `${missao.progresso} de ${missao.meta} ${unidadeDaMissao(missao.tipo, missao.meta)}`,
+      ]),
+    );
+    if (missao.falta > 0) {
+      conteudo.push(criar('p', { class: 'dica' }, [fraseFaltaMissao(missao)]));
+    }
+    if (missao.mensagem !== null) {
+      conteudo.push(
+        criar('p', { class: 'mensagem-missao', role: 'status' }, [missao.mensagem]),
+      );
+    }
+  }
+  return criar(
+    'section',
+    { class: 'card cartao-missao', 'aria-labelledby': 'titulo-missao' },
+    conteudo,
+  );
+}
+
+function montarCartaoConquista(resumo: ResumoProgresso): HTMLElement {
+  const conquista = resumo.conquista;
+  const conteudo: Array<Node | string> = [
+    criar('h2', { id: 'titulo-conquista' }, [
+      conquista?.tipo === 'proxima' ? 'Próxima medalha' : 'Medalha mais recente',
+    ]),
+  ];
+  if (conquista === null) {
+    const texto = resumo.todasConquistas
+      ? 'Você já desbloqueou todas as medalhas deste protótipo.'
+      : 'As medalhas aparecem aqui conforme você avança.';
+    conteudo.push(criar('p', { class: 'motivo-sugestao' }, [texto]));
+  } else {
+    conteudo.push(
+      criar('p', { class: 'medalha__nome' }, [conquista.nome]),
+      criar('p', { class: 'medalha__descricao' }, [conquista.descricao]),
+    );
+    if (conquista.tipo === 'proxima') {
+      conteudo.push(
+        criar('p', { class: 'medalha__progresso' }, [
+          formatarProgressoConquista(conquista),
+        ]),
+        criar('p', { class: 'dica' }, [fraseFaltaConquista(conquista)]),
+      );
+    }
+  }
+  return criar(
+    'section',
+    { class: 'card cartao-conquista', 'aria-labelledby': 'titulo-conquista' },
+    conteudo,
+  );
+}
+
+function montarTelaProgresso(
+  resumo: ResumoProgresso,
+  avisoGravacao: string | null,
+): HTMLElement {
+  const cabecalho = criar('header', { class: 'cabecalho cabecalho-progresso' }, [
+    criar('p', { class: 'marca' }, ['Desafio 365']),
+    criar('div', { class: 'cabecalho-progresso__titulo' }, [
+      criar('h1', {}, ['Seu progresso']),
+      criar('span', { class: 'selo-modo' }, [resumo.nomeModo]),
+    ]),
+    criar('p', { class: 'apoio' }, [
+      `De ${formatarDataParaTela(resumo.dataInicio)} a ${formatarDataParaTela(resumo.dataFinal)}.`,
+    ]),
+  ]);
+  const conteudo: Array<Node | string> = [cabecalho];
+  if (avisoGravacao !== null) {
+    conteudo.push(
+      criar('p', { class: 'aviso-salvamento', role: 'alert' }, [avisoGravacao]),
+    );
+  }
+  conteudo.push(
+    montarCartaoProgresso(resumo),
+    montarCartaoSugestao(resumo),
+    montarAcoes(),
+    montarCartaoMedia(resumo),
+    montarCartaoSequencia(resumo),
+    montarCartaoNivel(resumo),
+    montarCartaoMissao(resumo),
+    montarCartaoConquista(resumo),
+    criar('p', { class: 'aviso-dinheiro' }, [
+      'Este aplicativo não é banco, não guarda seu dinheiro e não faz pagamentos. Ele apenas organiza o seu desafio; o depósito você faz na sua conta ou cofrinho.',
+    ]),
+  );
+  return criar('main', { class: 'shell tela-progresso' }, conteudo);
 }
 
 /**
@@ -70,7 +451,7 @@ export function armazenamentoDoNavegador(): ArmazenamentoLocal {
 /**
  * Primeira tela do protótipo (issue #10): lê o estado salvo e decide o que mostrar.
  * - sem dados: configuração inicial;
- * - ok: confirmação mínima com a sugestão de hoje, sem reexibir a configuração;
+ * - ok: tela inicial de progresso com a gamificação sincronizada, sem reexibir a configuração;
  * - corrompido: mensagem gentil e "começar do zero" somente após confirmação;
  * - indisponível: mensagem gentil, sem apagar nada e sem fingir que salvou.
  */
@@ -334,55 +715,12 @@ export function iniciarApp(
   };
 
   const mostrarInicio = (estado: EstadoPersistido): void => {
-    const hoje = hojeCivil(agora());
-    const resultado = sugerirValorHoje({
-      estado,
-      hoje,
-      diasDePagamento: estado.diasDePagamento,
-      sinal: 'normal',
-    });
-
-    const conteudoSugestao: Array<Node | string> = [];
-    if (!resultado.ok) {
-      conteudoSugestao.push(
-        criar('p', { class: 'motivo-sugestao' }, [
-          'Não conseguimos calcular a sugestão de hoje agora. Tente de novo em outro momento.',
-        ]),
-      );
-    } else if (resultado.sugestao === null) {
-      conteudoSugestao.push(
-        criar('p', { class: 'motivo-sugestao' }, [
-          'Você já riscou todos os valores deste desafio.',
-        ]),
-      );
-    } else {
-      const sugestao = resultado.sugestao;
-      conteudoSugestao.push(
-        criar('p', { class: 'valor-sugerido' }, [formatarReais(sugestao.valor)]),
-        criar('p', { class: 'motivo-sugestao' }, [sugestao.motivo]),
-        criar('p', { class: 'dica' }, [
-          'É só uma recomendação: você escolhe o valor livre que quiser.',
-        ]),
-      );
-    }
-
-    const nomeModo = estado.modo === '30' ? 'Desafio 30' : 'Desafio 365';
-    const cabecalho = criar('header', { class: 'cabecalho' }, [
-      criar('p', { class: 'marca' }, ['Desafio 365']),
-      criar('h1', {}, ['Seu desafio já está configurado']),
-      criar('p', { class: 'apoio' }, [
-        `${nomeModo} · ${formatarDataParaTela(estado.dataInicioDesafio)} a ${formatarDataParaTela(estado.dataFinalDesafio)}`,
-      ]),
-    ]);
-    const cartao = criar(
-      'section',
-      { class: 'card cartao-sugestao', 'aria-labelledby': 'titulo-sugestao' },
-      [
-        criar('h2', { class: 'rotulo-sugestao', id: 'titulo-sugestao' }, ['Sugestão de hoje']),
-        ...conteudoSugestao,
-      ],
-    );
-    raiz.replaceChildren(criar('main', { class: 'shell tela-inicio' }, [cabecalho, cartao]));
+    const aplicacao = aplicarSincronizacao(armazenamento, estado, hojeCivil(agora()));
+    const avisoGravacao =
+      aplicacao.gravacao !== null && !aplicacao.gravacao.ok
+        ? aplicacao.gravacao.mensagem
+        : null;
+    raiz.replaceChildren(montarTelaProgresso(aplicacao.resumo, avisoGravacao));
   };
 
   const mostrarCorrompido = (

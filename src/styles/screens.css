@@ -1,4 +1,4 @@
-/* Telas do protótipo (issue #10): configuração inicial e avisos de abertura. */
+/* Telas do protótipo (issues #10 e #11): configuração inicial, avisos de abertura e tela de progresso. */
 
 .shell {
   overflow-wrap: anywhere;
@@ -226,8 +226,15 @@ h2 {
   color: var(--cor-texto);
 }
 
-.botao-secundario:active {
+.botao-secundario:not(:disabled):active {
   background: #f1eee6;
+}
+
+.botao-secundario:disabled {
+  border: 1px dashed var(--cor-borda);
+  background: var(--cor-fundo);
+  color: var(--cor-texto-suave);
+  cursor: not-allowed;
 }
 
 .botao-perigo {
@@ -268,16 +275,259 @@ h2 {
   line-height: 1.5;
 }
 
+/* Tela inicial de progresso (issue #11). */
+
+.tela-progresso {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.cabecalho-progresso {
+  margin-bottom: 0;
+}
+
+.cabecalho-progresso__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+
+.selo-modo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--esp-3);
+  border: 1px solid var(--cor-borda-menta);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-menta);
+  color: var(--cor-marca-escura);
+  font-size: var(--texto-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rotulo {
+  margin: 0;
+  font-size: var(--texto-sm);
+  font-weight: 700;
+  color: var(--cor-texto-suave);
+}
+
+.cartao-progresso {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-4);
+  border: 1px solid var(--cor-borda);
+  border-top: 4px solid var(--cor-marca);
+  border-radius: var(--raio-lg);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-card);
+}
+
+.valor-guardado {
+  margin: 0;
+  font-size: var(--texto-2xl);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--cor-marca-escura);
+  font-variant-numeric: tabular-nums;
+}
+
+.contagem-valores {
+  margin: 0;
+  font-size: var(--texto-md);
+  font-weight: 700;
+  color: var(--cor-texto);
+}
+
+.percentual-grade {
+  margin: 0;
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.barra-progresso {
+  height: 10px;
+  margin-top: var(--esp-1);
+  overflow: hidden;
+  border-radius: var(--raio-pilula);
+  background-color: var(--cor-superficie-menta-forte);
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 9px,
+    rgba(28, 27, 24, 0.06) 9px 10px
+  );
+}
+
+.barra-progresso__preenchimento {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--cor-marca);
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 9px,
+    rgba(255, 255, 255, 0.16) 9px 10px
+  );
+  transition: width 240ms ease-out;
+}
+
 .cartao-sugestao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-4);
+  border: 1px solid var(--cor-borda-menta);
+  border-left: 4px solid var(--cor-marca-escura);
+  border-radius: var(--raio-md);
+  background: var(--cor-superficie-menta);
+}
+
+.acoes {
   display: flex;
   flex-direction: column;
   gap: var(--esp-2);
 }
 
-.rotulo-sugestao {
+.nota-acao {
+  margin: 0;
   font-size: var(--texto-sm);
-  font-weight: 700;
+  line-height: 1.45;
   color: var(--cor-texto-suave);
+}
+
+.cartao-media,
+.cartao-nivel,
+.cartao-missao,
+.cartao-conquista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+
+.cartao-sequencia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.cartao-conquista {
+  border-left: 4px solid var(--cor-celebracao);
+}
+
+.valor-medio {
+  margin: 0;
+  font-size: var(--texto-xl);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--cor-marca-escura);
+  font-variant-numeric: tabular-nums;
+}
+
+.alerta-calmo,
+.aviso-congelamento,
+.mensagem-missao,
+.aviso-salvamento {
+  margin: 0;
+  padding: var(--esp-3);
+  border-left: 3px solid var(--cor-texto-suave);
+  border-radius: var(--raio-sm);
+  background: var(--cor-superficie-areia);
+  color: var(--cor-texto);
+  font-size: var(--texto-sm);
+  line-height: 1.5;
+}
+
+.aviso-congelamento,
+.mensagem-missao {
+  border-left-color: var(--cor-marca-escura);
+  background: var(--cor-superficie-menta);
+}
+
+.metricas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  padding-top: var(--esp-3);
+  border-top: 1px solid var(--cor-borda);
+}
+
+.metrica {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 var(--esp-1);
+  text-align: center;
+}
+
+.metrica + .metrica {
+  border-left: 1px solid var(--cor-borda);
+}
+
+.metrica__valor {
+  font-size: var(--texto-xl);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--cor-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.metrica__rotulo {
+  font-size: var(--texto-xs);
+  line-height: 1.25;
+  color: var(--cor-texto-suave);
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.missao__titulo {
+  margin: 0;
+  font-size: var(--texto-lg);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--cor-texto);
+}
+
+.missao__descricao {
+  margin: 0;
+  font-size: var(--texto-md);
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+
+.missao__progresso {
+  margin: 0;
+  font-weight: 700;
+  color: var(--cor-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.medalha__nome {
+  margin: 0;
+  font-size: var(--texto-lg);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--cor-texto);
+}
+
+.medalha__descricao {
+  margin: 0;
+  font-size: var(--texto-md);
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+}
+
+.medalha__progresso {
+  margin: 0;
+  font-weight: 700;
+  color: var(--cor-texto);
+  font-variant-numeric: tabular-nums;
 }
 
 .valor-sugerido {
