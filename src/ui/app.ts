@@ -18,6 +18,14 @@ import {
 import type { ErrosConfiguracao } from '../state/setup';
 import type { EstadoPersistido } from '../state/state';
 import { decidirTelaInicial, formatarDataParaTela } from './fluxoInicial';
+import {
+  FILTROS_GRADE,
+  cenaGradeInicial,
+  despacharAcaoNaGrade,
+  montarGrade,
+  rotuloCelula,
+} from './gradeValores';
+import type { AcaoCenaGrade, CenaGrade, FiltroGrade, FolhaValor } from './gradeValores';
 import { aplicarSincronizacao } from './resumoProgresso';
 import type { ResumoConquista, ResumoMissao, ResumoProgresso } from './resumoProgresso';
 
@@ -167,7 +175,7 @@ function montarCartaoSugestao(resumo: ResumoProgresso): HTMLElement {
   );
 }
 
-function montarAcoes(): HTMLElement {
+function montarAcoes(aoAbrirGrade: () => void): HTMLElement {
   const notaDeposito = criar('p', { class: 'nota-acao', role: 'status', hidden: true }, [
     'O depósito guiado chega na próxima etapa. A sugestão de hoje já está aqui em cima.',
   ]);
@@ -177,17 +185,19 @@ function montarAcoes(): HTMLElement {
   botaoDepositar.addEventListener('click', () => {
     notaDeposito.hidden = false;
   });
+  const botaoGrade = criar('button', { type: 'button', class: 'botao-secundario' }, [
+    'Ver a grade',
+  ]);
+  botaoGrade.addEventListener('click', aoAbrirGrade);
   return criar('section', { class: 'acoes', 'aria-label': 'Próximo passo' }, [
     botaoDepositar,
     notaDeposito,
-    criar('button', { type: 'button', class: 'botao-secundario', disabled: true }, [
-      'Ver a grade',
-    ]),
+    botaoGrade,
     criar('button', { type: 'button', class: 'botao-secundario', disabled: true }, [
       'Compartilhar progresso',
     ]),
     criar('p', { class: 'dica' }, [
-      'A grade e o compartilhamento chegam nas próximas etapas.',
+      'O compartilhamento de progresso chega na próxima etapa.',
     ]),
   ]);
 }
@@ -391,6 +401,7 @@ function montarCartaoConquista(resumo: ResumoProgresso): HTMLElement {
 function montarTelaProgresso(
   resumo: ResumoProgresso,
   avisoGravacao: string | null,
+  aoAbrirGrade: () => void,
 ): HTMLElement {
   const cabecalho = criar('header', { class: 'cabecalho cabecalho-progresso' }, [
     criar('p', { class: 'marca' }, ['Desafio 365']),
@@ -411,7 +422,7 @@ function montarTelaProgresso(
   conteudo.push(
     montarCartaoProgresso(resumo),
     montarCartaoSugestao(resumo),
-    montarAcoes(),
+    montarAcoes(aoAbrirGrade),
     montarCartaoMedia(resumo),
     montarCartaoSequencia(resumo),
     montarCartaoNivel(resumo),
@@ -451,7 +462,8 @@ export function armazenamentoDoNavegador(): ArmazenamentoLocal {
 /**
  * Primeira tela do protótipo (issue #10): lê o estado salvo e decide o que mostrar.
  * - sem dados: configuração inicial;
- * - ok: tela inicial de progresso com a gamificação sincronizada, sem reexibir a configuração;
+ * - ok: tela inicial de progresso com a gamificação sincronizada, sem reexibir a configuração,
+ *   com acesso à grade riscável de valores (issue #12);
  * - corrompido: mensagem gentil e "começar do zero" somente após confirmação;
  * - indisponível: mensagem gentil, sem apagar nada e sem fingir que salvou.
  */
@@ -720,7 +732,306 @@ export function iniciarApp(
       aplicacao.gravacao !== null && !aplicacao.gravacao.ok
         ? aplicacao.gravacao.mensagem
         : null;
-    raiz.replaceChildren(montarTelaProgresso(aplicacao.resumo, avisoGravacao));
+    raiz.replaceChildren(
+      montarTelaProgresso(aplicacao.resumo, avisoGravacao, () => {
+        mostrarGrade(aplicacao.estado);
+      }),
+    );
+  };
+
+  const mostrarGrade = (estadoInicial: EstadoPersistido): void => {
+    let cena: CenaGrade = cenaGradeInicial(estadoInicial);
+
+    const botaoVoltar = criar('button', { type: 'button', class: 'botao-voltar' }, [
+      'Voltar ao progresso',
+    ]);
+    botaoVoltar.addEventListener('click', () => {
+      mostrarInicio(cena.estado);
+    });
+    const seloModo = criar('span', { class: 'selo-modo' }, [
+      estadoInicial.modo === '30' ? 'Desafio 30' : 'Desafio 365',
+    ]);
+    const resumo = criar('section', {
+      class: 'resumo-grade',
+      'aria-label': 'Seu progresso',
+    });
+    const aviso = criar('p', {
+      class: 'aviso-grade',
+      role: 'status',
+      'aria-live': 'polite',
+      hidden: true,
+    });
+    const filtros = new Map<FiltroGrade, HTMLButtonElement>();
+    const filtrosContainer = criar('div', {
+      class: 'filtros-grade',
+      role: 'group',
+      'aria-label': 'Filtrar valores',
+    });
+    const descricaoFiltro = criar('p', { class: 'grade-filtro-status', role: 'status' });
+    const sugestao = criar('p', { class: 'grade-sugestao' });
+    const gradeContainer = criar('div', {
+      class: 'grade-valores',
+      role: 'group',
+      'aria-label': 'Valores da grade',
+    });
+    const legenda = criar('ul', { class: 'legenda-grade', 'aria-label': 'Legenda da grade' }, [
+      criar('li', { class: 'legenda-grade__item' }, [
+        criar('span', {
+          class: 'legenda-grade__marca legenda-grade__marca--livre',
+          'aria-hidden': 'true',
+        }),
+        'Livre',
+      ]),
+      criar('li', { class: 'legenda-grade__item' }, [
+        criar('span', {
+          class: 'legenda-grade__marca legenda-grade__marca--riscado',
+          'aria-hidden': 'true',
+        }),
+        'Riscado',
+      ]),
+      criar('li', { class: 'legenda-grade__item' }, [
+        criar('span', {
+          class: 'legenda-grade__marca legenda-grade__marca--sugerido',
+          'aria-hidden': 'true',
+        }),
+        'Sugestão de hoje',
+      ]),
+    ]);
+    const dialogo = criar('dialog', {
+      class: 'folha-grade',
+      'aria-labelledby': 'titulo-folha',
+    });
+
+    const despachar = (
+      acao: AcaoCenaGrade,
+      topo = false,
+      focoValor: number | null = null,
+    ): void => {
+      const resultado = despacharAcaoNaGrade(armazenamento, cena, acao);
+      cena = resultado.cena;
+      renderizar({ topo, focoValor });
+    };
+
+    const cancelarFolha = (): void => {
+      const valor = cena.folha?.valor ?? null;
+      despachar({ tipo: 'cancelar' }, false, valor);
+    };
+
+    const montarFolha = (folha: FolhaValor): void => {
+      const botaoFechar = criar('button', {
+        type: 'button',
+        class: 'folha-grade__fechar',
+        'aria-label': 'Fechar',
+      }, ['×']);
+      botaoFechar.addEventListener('click', cancelarFolha);
+
+      const acoes: HTMLElement[] = [];
+      if (folha.rotuloConfirmar !== null) {
+        const botaoConfirmar = criar('button', {
+          type: 'button',
+          class: 'botao-principal',
+        }, [folha.rotuloConfirmar]);
+        botaoConfirmar.addEventListener('click', () => {
+          if (folha.tipo === 'confirmar-risco') {
+            despachar({ tipo: 'confirmar', hoje: hojeCivil(agora()) }, false, folha.valor);
+          } else {
+            despachar({ tipo: 'desfazer', hoje: hojeCivil(agora()) }, false, folha.valor);
+          }
+        });
+        acoes.push(botaoConfirmar);
+      }
+      const botaoCancelar = criar('button', {
+        type: 'button',
+        class: 'botao-secundario folha-grade__cancelar',
+      }, [folha.rotuloCancelar]);
+      botaoCancelar.addEventListener('click', cancelarFolha);
+      acoes.push(botaoCancelar);
+
+      const conteudo: Array<Node | string> = [
+        criar('div', { class: 'folha-grade__alca', 'aria-hidden': 'true' }),
+        botaoFechar,
+        criar('h2', { class: 'folha-grade__titulo', id: 'titulo-folha' }, [folha.titulo]),
+        criar('p', { class: 'folha-grade__valor' }, [formatarReais(folha.valor)]),
+        criar('p', { class: 'folha-grade__mensagem' }, [folha.mensagem]),
+      ];
+      if (folha.nota !== null) {
+        conteudo.push(criar('p', { class: 'folha-grade__nota' }, [folha.nota]));
+      }
+      conteudo.push(criar('div', { class: 'folha-grade__acoes' }, acoes));
+      dialogo.replaceChildren(
+        criar('div', { class: 'folha-grade__conteudo' }, conteudo),
+      );
+    };
+
+    const renderizar = (
+      opcoes: { readonly topo?: boolean; readonly focoValor?: number | null } = {},
+    ): void => {
+      const hoje = hojeCivil(agora());
+      const grade = montarGrade(cena.estado, hoje, cena.filtro);
+      seloModo.textContent = grade.modo === '30' ? 'Desafio 30' : 'Desafio 365';
+
+      const guardado = grade.progresso.guardado;
+      const guardadoTexto = `${formatarReais(guardado)} ${guardado === 1 ? 'guardado' : 'guardados'}`;
+      resumo.replaceChildren(
+        criar('p', { class: 'resumo-grade__valor' }, [guardadoTexto]),
+        criar('p', { class: 'resumo-grade__contagem' }, [
+          `${grade.progresso.quantidadeRiscada} de ${grade.progresso.quantidadeTotal} valores`,
+        ]),
+        criarBarraProgresso(grade.progresso.percentual, 'Progresso da grade'),
+        criar('p', { class: 'percentual-grade' }, [
+          `${formatarPercentual(grade.progresso.percentual)} da grade`,
+        ]),
+      );
+
+      if (cena.aviso === null) {
+        aviso.hidden = true;
+        aviso.textContent = '';
+        aviso.className = 'aviso-grade';
+      } else {
+        aviso.hidden = false;
+        aviso.textContent = cena.aviso.texto;
+        aviso.className = `aviso-grade aviso-grade--${cena.aviso.tipo}`;
+      }
+
+      for (const [id, botao] of filtros) {
+        const ativo = id === cena.filtro;
+        botao.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+        botao.classList.toggle('filtro-grade--ativo', ativo);
+      }
+      descricaoFiltro.textContent = grade.descricaoFiltro;
+
+      if (grade.sugestao !== null) {
+        sugestao.textContent = `Sugestão de hoje: ${formatarReais(grade.sugestao.valor)}.`;
+      } else if (grade.sugestaoIndisponivel) {
+        sugestao.textContent = 'Não conseguimos calcular a sugestão de hoje agora.';
+      } else {
+        sugestao.textContent = 'Você já riscou todos os valores deste desafio.';
+      }
+
+      const rolagemAnterior = gradeContainer.scrollTop;
+      if (grade.celulas.length === 0) {
+        const nomeFiltro = cena.filtro === 'menores-livres' ? 'menores' : 'maiores';
+        gradeContainer.replaceChildren(
+          criar('p', { class: 'grade-vazia' }, [
+            `Todos os valores ${nomeFiltro} deste filtro já estão riscados. Toque em "Todos" para ver a grade inteira.`,
+          ]),
+        );
+      } else {
+        gradeContainer.replaceChildren(
+          ...grade.celulas.map((celula) => {
+            const conteudoCelula: Array<Node | string> = [
+              criar('span', { class: 'celula-grade__valor' }, [
+                formatarReais(celula.valor),
+              ]),
+            ];
+            if (celula.estado === 'sugerido') {
+              conteudoCelula.push(
+                criar('span', { class: 'celula-grade__marca' }, ['hoje']),
+              );
+            } else if (celula.estado === 'riscado') {
+              conteudoCelula.push(
+                criar('span', { class: 'celula-grade__marca' }, ['guardado']),
+              );
+            }
+            const botaoCelula = criar('button', {
+              type: 'button',
+              class: `celula-grade celula-grade--${celula.estado}`,
+              'data-valor': String(celula.valor),
+              'data-estado': celula.estado,
+              'aria-label': rotuloCelula(celula),
+            }, conteudoCelula);
+            botaoCelula.addEventListener('click', () => {
+              despachar({
+                tipo: 'abrir',
+                valor: celula.valor,
+                hoje: hojeCivil(agora()),
+              });
+            });
+            return botaoCelula;
+          }),
+        );
+      }
+      gradeContainer.scrollTop = opcoes.topo === true ? 0 : rolagemAnterior;
+
+      if (cena.folha !== null) {
+        montarFolha(cena.folha);
+        if (!dialogo.open) {
+          dialogo.showModal();
+          dialogo.querySelector<HTMLButtonElement>('.folha-grade__cancelar')?.focus();
+        }
+      } else if (dialogo.open) {
+        dialogo.close();
+      }
+
+      if (cena.folha === null && opcoes.focoValor != null) {
+        const alvo = gradeContainer.querySelector<HTMLButtonElement>(
+          `[data-valor="${opcoes.focoValor}"]`,
+        );
+        if (alvo) {
+          alvo.focus();
+        } else {
+          filtros.get(cena.filtro)?.focus();
+        }
+      }
+    };
+
+    for (const opcao of FILTROS_GRADE) {
+      const botao = criar('button', {
+        type: 'button',
+        class: 'filtro-grade',
+        'data-filtro': opcao.id,
+        'aria-pressed': 'false',
+      }, [opcao.rotulo]);
+      botao.addEventListener('click', () => {
+        despachar({ tipo: 'filtrar', filtro: opcao.id }, true);
+      });
+      filtros.set(opcao.id, botao);
+      filtrosContainer.append(botao);
+    }
+
+    dialogo.addEventListener('cancel', (evento) => {
+      evento.preventDefault();
+      cancelarFolha();
+    });
+    dialogo.addEventListener('click', (evento) => {
+      if (evento.target === dialogo) {
+        cancelarFolha();
+      }
+    });
+
+    const cabecalho = criar('header', { class: 'cabecalho cabecalho-grade' }, [
+      botaoVoltar,
+      criar('p', { class: 'marca' }, ['Desafio 365']),
+      criar('div', { class: 'cabecalho-grade__titulo' }, [
+        criar('h1', {}, ['Sua grade']),
+        seloModo,
+      ]),
+    ]);
+    const painel = criar('section', {
+      class: 'painel-grade',
+      'aria-labelledby': 'titulo-filtros',
+    }, [
+      criar('h2', { class: 'rotulo', id: 'titulo-filtros' }, ['Filtrar valores']),
+      filtrosContainer,
+      descricaoFiltro,
+      sugestao,
+      legenda,
+      gradeContainer,
+      criar('p', { class: 'dica' }, [
+        'Toque em um valor para riscar ou ver a data do depósito.',
+      ]),
+    ]);
+    const main = criar('main', { class: 'shell tela-grade' }, [
+      cabecalho,
+      resumo,
+      aviso,
+      painel,
+      criar('p', { class: 'aviso-dinheiro' }, [
+        'Este aplicativo não guarda seu dinheiro, não faz pagamentos e não é banco. O depósito você faz na sua conta ou cofrinho.',
+      ]),
+    ]);
+    raiz.replaceChildren(main, dialogo);
+    renderizar();
   };
 
   const mostrarCorrompido = (
