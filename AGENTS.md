@@ -43,7 +43,7 @@ O Desafio 365 **não guarda, não movimenta e não intermedia dinheiro**. É um 
 8. Grade rolável no celular, com confirmação em bottom sheet, sem paginação.
 9. Apelido opcional no card de compartilhar, salvo localmente, sem login.
 10. Exportar e importar backup em JSON desde o protótipo.
-11. Publicação no Netlify.
+11. Publicação no Cloudflare Pages. D1/SQLite só quando houver backend; Supabase só como evolução pós-produção.
 
 ## Regras de trabalho
 
@@ -75,4 +75,4 @@ Vite + TypeScript strict + CSS puro + Vitest (ambiente `node`). Sem framework de
 - `src/ui/` — telas, componentes e geração da imagem de compartilhar.
 - `public/` — manifest e ícones.
 
-Estado atual: esqueleto da issue #2. As issues #3 em diante implementam, nesta ordem, núcleo do desafio e modos, sugestão do dia, média e regra anti-desistência, sequência e congelamento, conquistas e níveis, missão semanal, persistência e backup, e depois as telas.
+Estado atual: issues #1 a #3 concluídas — documento de tom, esqueleto e núcleo do desafio em `src/domain/` (`types.ts`, `dates.ts`, `grid.ts`, `progress.ts`, com testes ao lado). Próximas issues: #4 sugestão do dia, #5 média restante e regra anti-desistência, #6 sequência e congelamento, #7 conquistas e níveis, #8 missão semanal, #9 persistência e backup, depois as telas.

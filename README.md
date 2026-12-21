@@ -87,7 +87,7 @@ Primeiro risco · Três dias · Sete dias · Trinta valores · Primeiro R$ 100 �
 8. **Grade no celular:** rolável, com confirmação em bottom sheet. Sem paginação por faixas.
 9. **Identidade no card:** apelido opcional salvo localmente. Sem login.
 10. **Backup:** exportar e importar JSON desde o protótipo.
-11. **Publicação:** Netlify, para testar em celular real.
+11. **Publicação:** Cloudflare Pages, para testar em celular real. D1/SQLite só quando houver backend; Supabase só como evolução pós-produção.
 
 ## Escopo do protótipo (fase 1)
 
