@@ -75,4 +75,4 @@ Vite + TypeScript strict + CSS puro + Vitest (ambiente `node`). Sem framework de
 - `src/ui/` — telas, componentes e geração da imagem de compartilhar.
 - `public/` — manifest e ícones.
 
-Estado atual: issues #1 a #6 concluídas — documento de tom, esqueleto, núcleo do desafio, sugestão do dia, média restante com regra anti-desistência e sequência com recorde e congelamento em `src/domain/` (`types.ts`, `dates.ts`, `money.ts`, `grid.ts`, `progress.ts`, `suggestion.ts`, `resilience.ts`, `streak.ts`, com testes ao lado). Próximas issues: #7 conquistas e níveis, #8 missão semanal, #9 persistência e backup, depois as telas.
+Estado atual: issues #1 a #7 concluídas — documento de tom, esqueleto, núcleo do desafio, sugestão do dia, média restante com regra anti-desistência, sequência com recorde e congelamento, conquistas/medalhas e níveis em `src/domain/` (`types.ts`, `dates.ts`, `money.ts`, `grid.ts`, `progress.ts`, `suggestion.ts`, `resilience.ts`, `streak.ts`, `achievements.ts`, `level.ts`, com testes ao lado). Próximas issues: #8 missão semanal, #9 persistência e backup, depois as telas.
