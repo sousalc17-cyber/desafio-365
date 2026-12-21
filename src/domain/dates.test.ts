@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { dataCivilDe, ehDataCivilValida, hojeCivil } from './dates';
+import {
+  dataCivilDe,
+  diferencaEmDias,
+  diasNoMes,
+  ehDataCivilValida,
+  hojeCivil,
+  partesDaData,
+  somarDias,
+} from './dates';
 
 describe('datas civis', () => {
   it('aceita datas reais no formato AAAA-MM-DD', () => {
@@ -29,5 +37,37 @@ describe('datas civis', () => {
 
   it('hojeCivil usa o relógio recebido por parâmetro', () => {
     expect(hojeCivil(new Date(2026, 2, 10, 8, 0))).toBe('2026-03-10');
+  });
+
+  it('separa ano, mês e dia', () => {
+    expect(partesDaData('2026-03-10')).toEqual({ ano: 2026, mes: 3, dia: 10 });
+    expect(() => partesDaData('10/03/2026')).toThrow();
+  });
+
+  it('informa os dias do mês, incluindo fevereiro bissexto', () => {
+    expect(diasNoMes(2026, 2)).toBe(28);
+    expect(diasNoMes(2028, 2)).toBe(29);
+    expect(diasNoMes(2026, 4)).toBe(30);
+    expect(diasNoMes(2026, 12)).toBe(31);
+  });
+
+  it('soma e subtrai dias atravessando mês e ano', () => {
+    expect(somarDias('2026-12-31', 1)).toBe('2027-01-01');
+    expect(somarDias('2027-01-01', -1)).toBe('2026-12-31');
+    expect(somarDias('2026-03-01', -1)).toBe('2026-02-28');
+    expect(somarDias('2028-03-01', -1)).toBe('2028-02-29');
+    expect(somarDias('2026-01-31', 1)).toBe('2026-02-01');
+    expect(somarDias('2026-03-10', 2)).toBe('2026-03-12');
+    expect(somarDias('2026-03-10', -2)).toBe('2026-03-08');
+    expect(somarDias('2026-03-10', 0)).toBe('2026-03-10');
+  });
+
+  it('calcula a diferença em dias entre duas datas civis', () => {
+    expect(diferencaEmDias('2026-12-31', '2027-01-01')).toBe(1);
+    expect(diferencaEmDias('2027-01-01', '2026-12-31')).toBe(-1);
+    expect(diferencaEmDias('2026-03-10', '2026-03-10')).toBe(0);
+    expect(diferencaEmDias('2026-02-28', '2026-03-01')).toBe(1);
+    expect(diferencaEmDias('2028-02-28', '2028-03-01')).toBe(2);
+    expect(diferencaEmDias('2026-01-01', '2027-01-01')).toBe(365);
   });
 });
