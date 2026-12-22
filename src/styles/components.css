@@ -1,8 +1,7 @@
-/* Componentes visuais entram nas issues de telas. Por enquanto, só o cartão base. */
+/* Cartão base: papel claro com borda contida; sombra só no cartão principal. */
 .card {
   background: var(--cor-superficie);
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-md);
-  box-shadow: var(--sombra-card);
   padding: var(--esp-4);
 }

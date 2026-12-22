@@ -318,15 +318,14 @@ describe('tom, glossário e imagem vertical', () => {
       5,
     );
     expect(PALETA_COMPARTILHAMENTO).toMatchObject({
-      fundo: '#f7f5ef',
-      superficie: '#ffffff',
-      menta: '#edf6f1',
-      areia: '#f4efe3',
-      texto: '#1c1b18',
-      textoSuave: '#5b574e',
-      marca: '#0e7c5a',
-      marcaEscura: '#0a5c43',
-      ouro: '#e8a317',
+      fundo: '#f6f1e7',
+      superficie: '#fffdf8',
+      superficieSuave: '#f0eadf',
+      texto: '#232d28',
+      textoSuave: '#5d665f',
+      acento: '#ee6c2f',
+      acentoEscuro: '#a83a17',
+      celebracao: '#f0b429',
     });
   });
 });

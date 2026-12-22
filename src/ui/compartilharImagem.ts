@@ -7,19 +7,17 @@ export const ALTURA_IMAGEM_COMPARTILHAMENTO = 1920;
 
 /** Paleta da imagem, alinhada aos tokens do projeto (60% calmo, 30% estrutura, 10% impacto). */
 export const PALETA_COMPARTILHAMENTO = Object.freeze({
-  fundo: '#f7f5ef',
-  superficie: '#ffffff',
-  menta: '#edf6f1',
-  mentaForte: '#dcece4',
-  areia: '#f4efe3',
-  borda: '#e4dfd3',
-  bordaForte: '#8a8478',
-  texto: '#1c1b18',
-  textoSuave: '#5b574e',
-  marca: '#0e7c5a',
-  marcaEscura: '#0a5c43',
-  ouro: '#e8a317',
-  branco: '#ffffff',
+  fundo: '#f6f1e7',
+  superficie: '#fffdf8',
+  superficieSuave: '#f0eadf',
+  borda: '#ded6c8',
+  bordaForte: '#877f72',
+  texto: '#232d28',
+  textoSuave: '#5d665f',
+  acento: '#ee6c2f',
+  acentoEscuro: '#a83a17',
+  celebracao: '#f0b429',
+  contornoCelebracao: 'rgba(35, 45, 40, 0.22)',
 });
 
 const FAMILIA_FONTE = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -180,7 +178,7 @@ function desenharMarcaGrade(
         celula,
         celula,
         3,
-        PALETA_COMPARTILHAMENTO.marcaEscura,
+        PALETA_COMPARTILHAMENTO.acento,
       );
     } else {
       caminhoRetanguloArredondado(ctx, cx, cy, celula, celula, 3);
@@ -240,19 +238,19 @@ export function desenharImagemCompartilhamento(
   // Topo: marca discreta à esquerda e selo do modo à direita.
   desenharMarcaGrade(ctx, margem, 58);
   ctx.font = fonte(800, 40);
-  ctx.fillStyle = PALETA_COMPARTILHAMENTO.marcaEscura;
+  ctx.fillStyle = PALETA_COMPARTILHAMENTO.texto;
   ctx.textBaseline = 'top';
   ctx.fillText('Desafio 365', margem + 44 + 16, 60);
 
   const larguraSelo = medirTexto(ctx, dados.nomeModo, 700, 32) + 44;
   const seloX = direita - larguraSelo;
-  preencherRetanguloArredondado(ctx, seloX, 58, larguraSelo, 44, 22, PALETA_COMPARTILHAMENTO.menta);
+  preencherRetanguloArredondado(ctx, seloX, 58, larguraSelo, 44, 22, PALETA_COMPARTILHAMENTO.superficieSuave);
   caminhoRetanguloArredondado(ctx, seloX, 58, larguraSelo, 44, 22);
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#cfe6da';
+  ctx.strokeStyle = PALETA_COMPARTILHAMENTO.borda;
   ctx.stroke();
   ctx.font = fonte(700, 32);
-  ctx.fillStyle = PALETA_COMPARTILHAMENTO.marcaEscura;
+  ctx.fillStyle = PALETA_COMPARTILHAMENTO.texto;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(dados.nomeModo, seloX + larguraSelo / 2, 58 + 22);
@@ -312,7 +310,7 @@ export function desenharImagemCompartilhamento(
     heroW,
     heroAltura,
     heroRaio,
-    PALETA_COMPARTILHAMENTO.marca,
+    PALETA_COMPARTILHAMENTO.acento,
     10,
   );
 
@@ -326,7 +324,7 @@ export function desenharImagemCompartilhamento(
   y += 42 + 4;
 
   ctx.font = fonte(800, 144);
-  ctx.fillStyle = PALETA_COMPARTILHAMENTO.marcaEscura;
+  ctx.fillStyle = PALETA_COMPARTILHAMENTO.acentoEscuro;
   ctx.fillText(dados.percentualTexto, internoX - 4, y);
   y += percentualLinha + 10;
 
@@ -338,7 +336,7 @@ export function desenharImagemCompartilhamento(
     internoW,
     22,
     11,
-    PALETA_COMPARTILHAMENTO.mentaForte,
+    PALETA_COMPARTILHAMENTO.superficieSuave,
   );
   const limitado = Math.max(0, Math.min(100, dados.percentual));
   if (limitado > 0) {
@@ -350,7 +348,7 @@ export function desenharImagemCompartilhamento(
       Math.min(internoW, larguraPreenchida),
       22,
       11,
-      PALETA_COMPARTILHAMENTO.marca,
+      PALETA_COMPARTILHAMENTO.acento,
     );
   }
   y = barraY + 22 + 16;
@@ -363,7 +361,7 @@ export function desenharImagemCompartilhamento(
   if (valorGuardado !== null) {
     y += 6;
     ctx.font = fonte(800, 44);
-    ctx.fillStyle = PALETA_COMPARTILHAMENTO.marcaEscura;
+    ctx.fillStyle = PALETA_COMPARTILHAMENTO.acentoEscuro;
     ctx.fillText(valorGuardado, internoX, y);
     y += 52;
   }
@@ -412,7 +410,7 @@ export function desenharImagemCompartilhamento(
     swatch,
     swatch,
     5,
-    PALETA_COMPARTILHAMENTO.areia,
+    PALETA_COMPARTILHAMENTO.superficieSuave,
   );
   caminhoRetanguloArredondado(ctx, legendaX, legendaY - swatch / 2, swatch, swatch, 5);
   ctx.lineWidth = 1.6;
@@ -429,7 +427,7 @@ export function desenharImagemCompartilhamento(
     swatch,
     swatch,
     5,
-    PALETA_COMPARTILHAMENTO.marcaEscura,
+    PALETA_COMPARTILHAMENTO.texto,
   );
   ctx.fillText(rotuloRiscado, legendaX + swatch + swatchGap, legendaY + 1);
   ctx.textBaseline = 'top';
@@ -449,7 +447,7 @@ export function desenharImagemCompartilhamento(
         celula,
         celula,
         raioCelula,
-        PALETA_COMPARTILHAMENTO.marcaEscura,
+        PALETA_COMPARTILHAMENTO.texto,
       );
     } else {
       preencherRetanguloArredondado(
@@ -459,7 +457,7 @@ export function desenharImagemCompartilhamento(
         celula,
         celula,
         raioCelula,
-        PALETA_COMPARTILHAMENTO.areia,
+        PALETA_COMPARTILHAMENTO.superficieSuave,
       );
       caminhoRetanguloArredondado(ctx, cx, cy, celula, celula, raioCelula);
       ctx.lineWidth = celula >= 60 ? 2 : 1.4;
@@ -473,14 +471,14 @@ export function desenharImagemCompartilhamento(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = celulaDados.riscado
-        ? PALETA_COMPARTILHAMENTO.branco
+        ? PALETA_COMPARTILHAMENTO.superficie
         : PALETA_COMPARTILHAMENTO.texto;
       const centroX = cx + celula / 2;
       const centroY = cy + celula / 2;
       ctx.fillText(texto, centroX, centroY + 1);
       if (celulaDados.riscado) {
         const larguraNumero = ctx.measureText(texto).width;
-        ctx.strokeStyle = PALETA_COMPARTILHAMENTO.mentaForte;
+        ctx.strokeStyle = PALETA_COMPARTILHAMENTO.acento;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(centroX - larguraNumero / 2 - 4, centroY + 1);
@@ -610,7 +608,7 @@ export function desenharImagemCompartilhamento(
   ctx.save();
   caminhoRetanguloArredondado(ctx, medalhaX, cursor, medalhaW, medalhaAltura, medalhaRaio);
   ctx.clip();
-  ctx.fillStyle = PALETA_COMPARTILHAMENTO.ouro;
+  ctx.fillStyle = PALETA_COMPARTILHAMENTO.celebracao;
   ctx.fillRect(medalhaX, cursor, 12, medalhaAltura);
   ctx.restore();
 
@@ -618,12 +616,12 @@ export function desenharImagemCompartilhamento(
   const iconeCentroY = cursor + medalhaPadTopo + conteudoMedalhaAltura / 2;
   ctx.beginPath();
   ctx.arc(iconeCentroX, iconeCentroY, 46, 0, Math.PI * 2);
-  ctx.fillStyle = PALETA_COMPARTILHAMENTO.ouro;
+  ctx.fillStyle = PALETA_COMPARTILHAMENTO.celebracao;
   ctx.fill();
   ctx.beginPath();
   ctx.arc(iconeCentroX, iconeCentroY, 36, 0, Math.PI * 2);
   ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(28, 27, 24, 0.22)';
+  ctx.strokeStyle = PALETA_COMPARTILHAMENTO.contornoCelebracao;
   ctx.stroke();
   desenharEstrela(
     ctx,
@@ -676,7 +674,7 @@ export function desenharImagemCompartilhamento(
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.font = fonte(800, 34);
-  ctx.fillStyle = PALETA_COMPARTILHAMENTO.marcaEscura;
+  ctx.fillStyle = PALETA_COMPARTILHAMENTO.acentoEscuro;
   ctx.fillText(marcaRodape, margem, rodapeY);
   const larguraMarcaRodape = ctx.measureText(marcaRodape).width;
   ctx.font = fonte(500, 34);

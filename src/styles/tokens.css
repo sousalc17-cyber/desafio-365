@@ -1,27 +1,69 @@
 :root {
-  /* Cores */
-  --cor-marca: #0e7c5a;
-  --cor-marca-escura: #0a5c43;
-  --cor-fundo: #f7f5ef;
-  --cor-superficie: #ffffff;
-  --cor-superficie-menta: #edf6f1;
-  --cor-superficie-menta-forte: #dcece4;
-  --cor-superficie-areia: #f4efe3;
-  --cor-borda-menta: #cfe6da;
-  --cor-texto: #1c1b18;
-  --cor-texto-suave: #5b574e;
-  --cor-borda: #e4dfd3;
-  --cor-borda-forte: #8a8478;
-  --cor-celebracao: #e8a317;
+  color-scheme: light;
+
+  /*
+   * Cores — regra 60-30-10.
+   * 60%: fundo quente e superfícies de papel.
+   * 30%: tinta verde-escura suave, apoio e estrutura.
+   * 10%: laranja quente em ação, progresso e celebração.
+   *
+   * Contrastes AA conferidos:
+   * texto #232d28 / fundo #f6f1e7 = 12,63:1
+   * texto #232d28 / superfície #fffdf8 = 13,98:1
+   * texto suave #5d665f / fundo #f6f1e7 = 5,28:1
+   * texto suave #5d665f / superfície #fffdf8 = 5,85:1
+   * texto #232d28 / acento #ee6c2f = 4,62:1
+   * acento escuro #a83a17 / superfície #fffdf8 = 6,29:1
+   * acento escuro #a83a17 / acento suave #fbe6d9 = 5,31:1
+   * texto #232d28 / celebração #f0b429 = 7,62:1
+   * erro #7c2f24 / erro fundo #fbe9e4 = 7,81:1
+   * branco #fffdf8 / erro #7c2f24 = 9,02:1
+   * borda forte #877f72 / superfície suave #f0eadf = 3,30:1
+   */
+
+  /* 60% — fundo e superfícies */
+  --cor-fundo: #f6f1e7;
+  --cor-superficie: #fffdf8;
+  --cor-superficie-suave: #f0eadf;
+
+  /* 30% — tinta, apoio e estrutura */
+  --cor-texto: #232d28;
+  --cor-texto-suave: #5d665f;
+  --cor-borda: #ded6c8;
+  --cor-borda-forte: #877f72;
+
+  /* 10% — ação e progresso */
+  --cor-acento: #ee6c2f;
+  --cor-acento-escuro: #a83a17;
+  --cor-superficie-acento: #fbe6d9;
+  --cor-superficie-acento-forte: #f7d3bf;
+
+  /* Semânticas pontuais */
+  --cor-celebracao: #f0b429;
+  --cor-erro: #7c2f24;
+  --cor-erro-escuro: #5f2119;
+  --cor-erro-fundo: #fbe9e4;
+  --cor-erro-borda: #c05a4a;
+  --cor-foco: #232d28;
+
+  /* Sombras e véu */
+  --cor-sombra: rgba(35, 45, 40, 0.12);
+  --cor-sombra-forte: rgba(35, 45, 40, 0.24);
+  --cor-sombra-acento: rgba(238, 108, 47, 0.34);
+  --cor-veu: rgba(35, 45, 40, 0.55);
+  --cor-brilho: rgba(255, 253, 248, 0.28);
 
   /* Tipografia */
-  --fonte-base: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fonte-base: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --fonte-titulo: 'Avenir Next', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
   --texto-xs: 0.75rem;
   --texto-sm: 0.875rem;
   --texto-md: 1rem;
   --texto-lg: 1.25rem;
+  --texto-titulo-card: 1.375rem;
   --texto-xl: 1.75rem;
-  --texto-2xl: 2.25rem;
+  --texto-2xl: 2.5rem;
+  --texto-3xl: 3rem;
 
   /* Espaçamento */
   --esp-1: 0.25rem;
@@ -30,13 +72,26 @@
   --esp-4: 1rem;
   --esp-5: 1.5rem;
   --esp-6: 2rem;
+  --esp-7: 2.75rem;
 
   /* Forma */
-  --raio-sm: 8px;
-  --raio-md: 14px;
-  --raio-lg: 20px;
+  --raio-xs: 4px;
+  --raio-sm: 6px;
+  --raio-md: 12px;
+  --raio-lg: 18px;
+  --raio-botao: 12px;
   --raio-pilula: 999px;
-  --sombra-card: 0 1px 2px rgba(28, 27, 24, 0.06), 0 4px 12px rgba(28, 27, 24, 0.06);
+
+  /* Elevação contida: só onde o elemento realmente se destaca */
+  --sombra-card: 0 1px 0 var(--cor-sombra), 0 18px 34px -26px var(--cor-sombra-forte);
+  --sombra-acao: 0 10px 20px -14px var(--cor-sombra-acento);
+  --sombra-folha: 0 -14px 42px -18px var(--cor-sombra-forte);
+
+  /* Movimento */
+  --curva-suave: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --transicao-rapida: 140ms ease-out;
+  --transicao-media: 240ms var(--curva-suave);
+  --atraso-cascata: 32ms;
 
   /* Toque */
   --alvo-min: 44px;

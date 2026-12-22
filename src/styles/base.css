@@ -23,12 +23,13 @@ body {
   min-height: 100dvh;
   font-family: var(--fonte-base);
   font-size: var(--texto-md);
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--cor-texto);
   background: var(--cor-fundo);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
   overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
 h1,
@@ -36,6 +37,13 @@ h2,
 h3,
 p {
   margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--fonte-titulo);
+  text-wrap: balance;
 }
 
 button {
@@ -51,11 +59,16 @@ canvas {
   display: block;
 }
 
+::selection {
+  background: var(--cor-superficie-acento-forte);
+  color: var(--cor-texto);
+}
+
 .shell {
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
-  padding: var(--esp-5) var(--esp-4);
+  padding: var(--esp-6) var(--esp-4) var(--esp-7);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -63,6 +76,8 @@ canvas {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
