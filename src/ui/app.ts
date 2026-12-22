@@ -17,6 +17,18 @@ import {
 } from '../state/setup';
 import type { ErrosConfiguracao } from '../state/setup';
 import type { EstadoPersistido } from '../state/state';
+import {
+  MENSAGENS_COMPARTILHAMENTO,
+  NOME_ARQUIVO_COMPARTILHAMENTO,
+  TITULO_NATIVO_COMPARTILHAMENTO,
+  montarDadosCompartilhamento,
+} from './compartilhar';
+import {
+  ALTURA_IMAGEM_COMPARTILHAMENTO,
+  LARGURA_IMAGEM_COMPARTILHAMENTO,
+  criarArquivoDoCanvasCompartilhamento,
+  desenharNoCanvasCompartilhamento,
+} from './compartilharImagem';
 import { decidirTelaInicial, formatarDataParaTela } from './fluxoInicial';
 import {
   MENSAGEM_GRADE_COMPLETA_DEPOSITO,
@@ -190,7 +202,11 @@ function montarCartaoSugestao(resumo: ResumoProgresso): HTMLElement {
   );
 }
 
-function montarAcoes(aoAbrirGrade: () => void, aoAbrirDeposito: () => void): HTMLElement {
+function montarAcoes(
+  aoAbrirGrade: () => void,
+  aoAbrirDeposito: () => void,
+  aoAbrirCompartilhar: () => void,
+): HTMLElement {
   const botaoDepositar = criar('button', { type: 'button', class: 'botao-principal' }, [
     'Depositar hoje',
   ]);
@@ -199,15 +215,16 @@ function montarAcoes(aoAbrirGrade: () => void, aoAbrirDeposito: () => void): HTM
     'Ver a grade',
   ]);
   botaoGrade.addEventListener('click', aoAbrirGrade);
+  const botaoCompartilhar = criar(
+    'button',
+    { type: 'button', class: 'botao-secundario' },
+    ['Compartilhar progresso'],
+  );
+  botaoCompartilhar.addEventListener('click', aoAbrirCompartilhar);
   return criar('section', { class: 'acoes', 'aria-label': 'Próximo passo' }, [
     botaoDepositar,
     botaoGrade,
-    criar('button', { type: 'button', class: 'botao-secundario', disabled: true }, [
-      'Compartilhar progresso',
-    ]),
-    criar('p', { class: 'dica' }, [
-      'O compartilhamento de progresso chega na próxima etapa.',
-    ]),
+    botaoCompartilhar,
   ]);
 }
 
@@ -412,6 +429,7 @@ function montarTelaProgresso(
   avisoGravacao: string | null,
   aoAbrirGrade: () => void,
   aoAbrirDeposito: () => void,
+  aoAbrirCompartilhar: () => void,
   mensagemRetorno: string | null = null,
 ): HTMLElement {
   const cabecalho = criar('header', { class: 'cabecalho cabecalho-progresso' }, [
@@ -438,7 +456,7 @@ function montarTelaProgresso(
   conteudo.push(
     montarCartaoProgresso(resumo),
     montarCartaoSugestao(resumo),
-    montarAcoes(aoAbrirGrade, aoAbrirDeposito),
+    montarAcoes(aoAbrirGrade, aoAbrirDeposito, aoAbrirCompartilhar),
     montarCartaoMedia(resumo),
     montarCartaoSequencia(resumo),
     montarCartaoNivel(resumo),
@@ -759,6 +777,22 @@ export function armazenamentoDoNavegador(): ArmazenamentoLocal {
 }
 
 /**
+ * Verifica se o navegador oferece compartilhamento nativo de arquivos.
+ * Sem essa checagem, a tela oferece salvar a imagem como alternativa clara.
+ */
+function suportaCompartilhamentoDeArquivos(): boolean {
+  try {
+    if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
+      return false;
+    }
+    const arquivoTeste = new File([''], 'teste.png', { type: 'image/png' });
+    return navigator.canShare({ files: [arquivoTeste] });
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Primeira tela do protótipo (issue #10): lê o estado salvo e decide o que mostrar.
  * - sem dados: configuração inicial;
  * - ok: tela inicial de progresso com a gamificação sincronizada, sem reexibir a configuração,
@@ -1043,6 +1077,9 @@ export function iniciarApp(
         },
         () => {
           mostrarDeposito(aplicacao.estado);
+        },
+        () => {
+          mostrarCompartilhar(aplicacao.estado);
         },
         mensagemRetorno,
       ),
@@ -1465,6 +1502,222 @@ export function iniciarApp(
     };
 
     renderizar({ tipo: 'inicio' });
+  };
+
+  const mostrarCompartilhar = (estado: EstadoPersistido): void => {
+    let esconderValorGuardado = false;
+    const hoje = hojeCivil(agora());
+    const suportaNativo = suportaCompartilhamentoDeArquivos();
+
+    const botaoVoltar = criar('button', { type: 'button', class: 'botao-voltar' }, [
+      'Voltar ao progresso',
+    ]);
+    botaoVoltar.addEventListener('click', () => {
+      mostrarInicio(estado);
+    });
+    const seloModo = criar('span', { class: 'selo-modo' }, [
+      estado.modo === '30' ? 'Desafio 30' : 'Desafio 365',
+    ]);
+    const titulo = criar('h1', { id: 'titulo-compartilhar', tabindex: '-1' }, [
+      MENSAGENS_COMPARTILHAMENTO.titulo,
+    ]);
+    const cabecalho = criar('header', { class: 'cabecalho cabecalho-compartilhar' }, [
+      botaoVoltar,
+      criar('p', { class: 'marca' }, ['Desafio 365']),
+      criar('div', { class: 'cabecalho-compartilhar__titulo' }, [titulo, seloModo]),
+      criar('p', { class: 'apoio' }, [MENSAGENS_COMPARTILHAMENTO.apoio]),
+    ]);
+
+    const canvas = criar('canvas', {
+      class: 'previa-imagem',
+      width: String(LARGURA_IMAGEM_COMPARTILHAMENTO),
+      height: String(ALTURA_IMAGEM_COMPARTILHAMENTO),
+      role: 'img',
+    });
+
+    const opcaoEsconder = criar('input', {
+      type: 'checkbox',
+      id: 'esconder-valor-guardado',
+      name: 'esconderValorGuardado',
+    });
+    const cartaoOpcoes = criar(
+      'section',
+      {
+        class: 'cartao-compartilhar cartao-opcoes-compartilhar',
+        'aria-labelledby': 'titulo-opcoes-compartilhar',
+      },
+      [
+        criar('h2', { id: 'titulo-opcoes-compartilhar' }, [
+          MENSAGENS_COMPARTILHAMENTO.tituloOpcoes,
+        ]),
+        criar('label', { class: 'opcao-esconder', for: 'esconder-valor-guardado' }, [
+          opcaoEsconder,
+          criar('span', { class: 'opcao-esconder__conteudo' }, [
+            criar('span', { class: 'opcao-esconder__rotulo' }, [
+              MENSAGENS_COMPARTILHAMENTO.esconderRotulo,
+            ]),
+            criar('span', { class: 'opcao-esconder__dica' }, [
+              MENSAGENS_COMPARTILHAMENTO.esconderDica,
+            ]),
+          ]),
+        ]),
+      ],
+    );
+
+    const cartaoPrevia = criar(
+      'section',
+      {
+        class: 'cartao-compartilhar cartao-previa-compartilhar',
+        'aria-labelledby': 'titulo-previa-compartilhar',
+      },
+      [
+        criar('h2', { id: 'titulo-previa-compartilhar' }, [
+          MENSAGENS_COMPARTILHAMENTO.tituloPrevia,
+        ]),
+        criar('div', { class: 'moldura-previa' }, [canvas]),
+        criar('p', { class: 'dica' }, [MENSAGENS_COMPARTILHAMENTO.legendaPrevia]),
+      ],
+    );
+
+    const status = criar('p', {
+      class: 'status-compartilhar',
+      role: 'status',
+      'aria-live': 'polite',
+      hidden: true,
+    });
+    const botaoSalvar = criar(
+      'button',
+      {
+        type: 'button',
+        class: suportaNativo ? 'botao-secundario' : 'botao-principal',
+      },
+      [MENSAGENS_COMPARTILHAMENTO.botaoSalvar],
+    );
+    const botoesAcao: HTMLElement[] = [];
+    let botaoCompartilharNativo: HTMLButtonElement | null = null;
+    if (suportaNativo) {
+      botaoCompartilharNativo = criar(
+        'button',
+        { type: 'button', class: 'botao-principal' },
+        [MENSAGENS_COMPARTILHAMENTO.botaoCompartilhar],
+      );
+      botoesAcao.push(botaoCompartilharNativo);
+    }
+    botoesAcao.push(botaoSalvar);
+    const conteudoAcoes: Array<Node | string> = [...botoesAcao];
+    if (!suportaNativo) {
+      conteudoAcoes.push(
+        criar('p', { class: 'nota-compartilhamento' }, [
+          MENSAGENS_COMPARTILHAMENTO.semCompartilhamentoNativo,
+        ]),
+      );
+    }
+    conteudoAcoes.push(status);
+    const acoes = criar(
+      'section',
+      { class: 'acoes acoes-compartilhar', 'aria-label': 'Salvar e compartilhar' },
+      conteudoAcoes,
+    );
+
+    const main = criar('main', { class: 'shell tela-compartilhar' }, [
+      cabecalho,
+      cartaoOpcoes,
+      cartaoPrevia,
+      acoes,
+      criar('p', { class: 'dica' }, [MENSAGENS_COMPARTILHAMENTO.privacidade]),
+      criar('p', { class: 'aviso-dinheiro' }, [MENSAGENS_COMPARTILHAMENTO.avisoDinheiro]),
+    ]);
+    raiz.replaceChildren(main);
+    window.scrollTo(0, 0);
+    titulo.focus();
+
+    const desenhar = (): void => {
+      const dados = montarDadosCompartilhamento(estado, hoje, { esconderValorGuardado });
+      desenharNoCanvasCompartilhamento(canvas, dados);
+      canvas.setAttribute('aria-label', dados.rotuloAcessivel);
+    };
+    const mostrarStatus = (texto: string, atencao = false): void => {
+      status.textContent = texto;
+      status.hidden = false;
+      status.className = atencao
+        ? 'status-compartilhar status-compartilhar--atencao'
+        : 'status-compartilhar';
+    };
+    const limparStatus = (): void => {
+      status.textContent = '';
+      status.hidden = true;
+      status.className = 'status-compartilhar';
+    };
+
+    opcaoEsconder.addEventListener('change', () => {
+      esconderValorGuardado = opcaoEsconder.checked;
+      limparStatus();
+      desenhar();
+    });
+    desenhar();
+
+    const gerarArquivo = (): File | null => {
+      try {
+        return criarArquivoDoCanvasCompartilhamento(canvas);
+      } catch {
+        mostrarStatus(MENSAGENS_COMPARTILHAMENTO.falhaImagem, true);
+        return null;
+      }
+    };
+
+    botaoSalvar.addEventListener('click', () => {
+      const arquivo = gerarArquivo();
+      if (arquivo === null) {
+        return;
+      }
+      try {
+        const url = URL.createObjectURL(arquivo);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = NOME_ARQUIVO_COMPARTILHAMENTO;
+        link.rel = 'noopener';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        mostrarStatus(MENSAGENS_COMPARTILHAMENTO.salva);
+      } catch {
+        mostrarStatus(MENSAGENS_COMPARTILHAMENTO.falhaImagem, true);
+      }
+    });
+
+    if (botaoCompartilharNativo !== null) {
+      const botaoNativo = botaoCompartilharNativo;
+      botaoNativo.addEventListener('click', () => {
+        const arquivo = gerarArquivo();
+        if (arquivo === null) {
+          return;
+        }
+        const tratarFalha = (erro: unknown): void => {
+          const nome =
+            erro !== null && typeof erro === 'object' && 'name' in erro
+              ? String((erro as { name?: unknown }).name)
+              : '';
+          if (nome === 'AbortError') {
+            return;
+          }
+          mostrarStatus(MENSAGENS_COMPARTILHAMENTO.falhaCompartilhamento, true);
+        };
+        try {
+          navigator
+            .share({
+              files: [arquivo],
+              title: TITULO_NATIVO_COMPARTILHAMENTO,
+            })
+            .then(() => {
+              mostrarStatus(MENSAGENS_COMPARTILHAMENTO.compartilhada);
+            })
+            .catch(tratarFalha);
+        } catch (erro) {
+          tratarFalha(erro);
+        }
+      });
+    }
   };
 
   const mostrarCorrompido = (
