@@ -87,7 +87,7 @@ Primeiro risco · Três dias · Sete dias · Trinta valores · Primeiro R$ 100 �
 8. **Grade no celular:** rolável, com confirmação em bottom sheet. Sem paginação por faixas.
 9. **Identidade no card:** apelido opcional salvo localmente. Sem login.
 10. **Backup:** exportar e importar JSON desde o protótipo.
-11. **Publicação:** Cloudflare Pages, para testar em celular real. D1/SQLite só quando houver backend; Supabase só como evolução pós-produção.
+11. **Publicação:** **Cloudflare Pages**, para testar em celular real. Era Netlify na decisão inicial; trocado em 20/12/2026. Quando houver backend, o banco será **D1 (SQLite)** via Workers; **Supabase não entra agora**, fica como evolução posterior, depois de produção, se fizer sentido. O protótipo continua estático, sem banco e com dados só no navegador.
 
 ## Escopo do protótipo (fase 1)
 
@@ -105,17 +105,40 @@ Fora: login, servidor, Pix, grupo, ranking, anúncios, temporadas, avatar, moeda
 - **Vitest** — testes automatizados da lógica de domínio (`src/**/*.test.ts`), ambiente `node`.
 - Sem backend, sem login, sem banco de dados: dados só no navegador.
 
-## Comandos
+## Rodar, testar e publicar
+
+### Rodar localmente
 
 Requisitos: Node.js 20+ e npm. Na primeira vez, `npm install`.
 
 | Comando | O que faz |
 |---|---|
-| `npm run dev` | Sobe o servidor local (exposto na rede para testar no celular). |
-| `npm test` | Roda os testes uma vez. |
+| `npm run dev` | Sobe o servidor local (exposto na rede para testar no celular na mesma rede Wi-Fi). |
+| `npm test` | Roda todos os testes uma vez. |
 | `npm run test:watch` | Roda os testes em modo observação. |
-| `npm run build` | Confere os tipos e gera o site estático em `dist/`. |
-| `npm run preview` | Serve o build de `dist/` localmente. |
+| `npm run build` | Confere os tipos com `tsc --noEmit` e gera o site estático em `dist/`. |
+| `npm run preview` | Serve o build de `dist/` localmente para conferir a versão de produção. |
+
+Os testes ficam ao lado do código (`src/**/*.test.ts`), rodam no ambiente `node` do Vitest e não precisam de rede nem de navegador.
+
+### Publicação no Cloudflare Pages
+
+O protótipo é um site estático: não tem servidor, funções, banco, login nem variáveis de ambiente. O build gera `dist/`, que não vai para o Git.
+
+Configuração do projeto no painel da Cloudflare (conectado ao repositório `sousalc17-cyber/desafio-365`):
+
+- **Branch de produção:** `main`
+- **Diretório raiz:** `.` (raiz do repositório)
+- **Comando de build:** `npm run build`
+- **Diretório de saída:** `dist`
+- **Node.js:** 20 ou mais recente
+- **Sem variáveis de ambiente, sem comando de deploy extra e sem `wrangler.toml`**
+
+Cada push na `main` dispara um novo build e publicação. Se o build falhar, o site anterior continua no ar. O Cloudflare Pages serve os arquivos de `dist/` e também o conteúdo de `public/` (manifest e ícones) copiado pelo Vite.
+
+**Histórico e decisão de banco:** a ideia inicial era publicar no Netlify; em 20/12/2026 a hospedagem inicial passou a ser o **Cloudflare Pages**. Quando houver backend, o banco será **D1 (SQLite)** via Workers. **Supabase não entra agora** — fica como evolução posterior, depois da etapa de produção, se fizer sentido. Nada disso é usado nesta fase: os dados do protótipo continuam somente no `localStorage` do navegador.
+
+**Link publicado:** copie a URL de produção no painel da Cloudflare (Workers & Pages → projeto → domínio público) e registre aqui após validar no celular. O último build automático confirmado no repositório foi o do commit `d62974e`; o link público ainda precisa ser confirmado no painel.
 
 ## Estrutura de pastas
 
@@ -129,4 +152,4 @@ src/
   ui/              telas, componentes e compartilhamento
 ```
 
-Cada pasta será preenchida pela issue correspondente; nesta fase (issue #2) só existe o esqueleto.
+Os testes ficam ao lado dos arquivos que cobrem (`*.test.ts`).

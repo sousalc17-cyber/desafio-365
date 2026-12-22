@@ -10,6 +10,7 @@ import {
   salvarEstado,
 } from '../state/persistence';
 import type { ArmazenamentoLocal, ResultadoLeitura } from '../state/persistence';
+import { exportarBackup, importarBackup } from '../state/backup';
 import {
   MENSAGENS_CONFIGURACAO,
   calcularDatasDoDesafio,
@@ -29,6 +30,13 @@ import {
   criarArquivoDoCanvasCompartilhamento,
   desenharNoCanvasCompartilhamento,
 } from './compartilharImagem';
+import {
+  MENSAGEM_BACKUP_EXPORTADO,
+  MENSAGENS_BACKUP,
+  NOME_ARQUIVO_BACKUP,
+  mensagemBackupImportado,
+  resumoBackupParaConfirmar,
+} from './fluxoBackup';
 import { decidirTelaInicial, formatarDataParaTela } from './fluxoInicial';
 import {
   MENSAGEM_GRADE_COMPLETA_DEPOSITO,
@@ -424,12 +432,192 @@ function montarCartaoConquista(resumo: ResumoProgresso): HTMLElement {
   );
 }
 
+function atualizarStatusBackup(
+  status: HTMLParagraphElement,
+  texto: string,
+  atencao = false,
+): void {
+  status.textContent = texto;
+  status.hidden = false;
+  status.className = atencao ? 'status-backup status-backup--atencao' : 'status-backup';
+}
+
+function limparStatusBackup(status: HTMLParagraphElement): void {
+  status.textContent = '';
+  status.hidden = true;
+  status.className = 'status-backup';
+}
+
+interface ControlesImportacaoBackup {
+  readonly botaoImportar: HTMLButtonElement;
+  readonly inputArquivo: HTMLInputElement;
+  readonly confirmacao: HTMLDivElement;
+}
+
+function criarControlesImportacaoBackup(
+  armazenamento: ArmazenamentoLocal,
+  status: HTMLParagraphElement,
+  aoSubstituir: (estado: EstadoPersistido) => void,
+  classeBotao = 'botao-secundario',
+): ControlesImportacaoBackup {
+  let backupPendente: EstadoPersistido | null = null;
+
+  const resumo = criar('p', { class: 'dica confirmacao__detalhe' });
+  const botaoConfirmar = criar(
+    'button',
+    { type: 'button', class: 'botao-principal' },
+    [MENSAGENS_BACKUP.botaoConfirmar],
+  );
+  const botaoCancelar = criar(
+    'button',
+    { type: 'button', class: 'botao-secundario' },
+    [MENSAGENS_BACKUP.botaoCancelar],
+  );
+  const confirmacao = criar('div', { class: 'confirmacao', hidden: true }, [
+    criar('p', { class: 'confirmacao__texto' }, [MENSAGENS_BACKUP.confirmacao]),
+    resumo,
+    botaoConfirmar,
+    botaoCancelar,
+  ]);
+
+  const inputArquivo = criar('input', {
+    type: 'file',
+    accept: 'application/json,.json',
+    class: 'entrada-backup',
+    tabindex: '-1',
+    'aria-hidden': 'true',
+  });
+  const botaoImportar = criar('button', { type: 'button', class: classeBotao }, [
+    MENSAGENS_BACKUP.botaoImportar,
+  ]);
+
+  const limparPendencia = (): void => {
+    backupPendente = null;
+    confirmacao.hidden = true;
+  };
+
+  botaoImportar.addEventListener('click', () => {
+    inputArquivo.click();
+  });
+
+  inputArquivo.addEventListener('change', () => {
+    const arquivo = inputArquivo.files?.[0] ?? null;
+    inputArquivo.value = '';
+    if (arquivo === null) {
+      return;
+    }
+    void (async () => {
+      let texto: string;
+      try {
+        texto = await arquivo.text();
+      } catch {
+        limparPendencia();
+        atualizarStatusBackup(status, MENSAGENS_BACKUP.leituraFalhou, true);
+        return;
+      }
+      const resultado = importarBackup(texto);
+      if (!resultado.ok) {
+        limparPendencia();
+        atualizarStatusBackup(status, resultado.mensagem, true);
+        return;
+      }
+      backupPendente = resultado.estado;
+      resumo.textContent = `${resumoBackupParaConfirmar(resultado.estado.riscos.length)} ${MENSAGENS_BACKUP.confirmacaoDetalhe}`;
+      confirmacao.hidden = false;
+      limparStatusBackup(status);
+      botaoCancelar.focus();
+    })();
+  });
+
+  botaoCancelar.addEventListener('click', () => {
+    limparPendencia();
+    limparStatusBackup(status);
+    botaoImportar.focus();
+  });
+
+  botaoConfirmar.addEventListener('click', () => {
+    if (backupPendente === null) {
+      return;
+    }
+    const estadoImportado = backupPendente;
+    const gravacao = salvarEstado(armazenamento, estadoImportado);
+    if (!gravacao.ok) {
+      limparPendencia();
+      atualizarStatusBackup(status, gravacao.mensagem, true);
+      return;
+    }
+    limparPendencia();
+    limparStatusBackup(status);
+    aoSubstituir(estadoImportado);
+  });
+
+  return { botaoImportar, inputArquivo, confirmacao };
+}
+
+function montarCartaoBackup(
+  estado: EstadoPersistido,
+  armazenamento: ArmazenamentoLocal,
+  aoSubstituir: (estado: EstadoPersistido) => void,
+): HTMLElement {
+  const status = criar('p', {
+    class: 'status-backup',
+    role: 'status',
+    'aria-live': 'polite',
+    hidden: true,
+  });
+  const controles = criarControlesImportacaoBackup(armazenamento, status, aoSubstituir);
+  const botaoExportar = criar(
+    'button',
+    { type: 'button', class: 'botao-secundario' },
+    [MENSAGENS_BACKUP.botaoExportar],
+  );
+  botaoExportar.addEventListener('click', () => {
+    try {
+      const conteudo = exportarBackup(estado);
+      const url = URL.createObjectURL(
+        new Blob([conteudo], { type: 'application/json' }),
+      );
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = NOME_ARQUIVO_BACKUP;
+        link.rel = 'noopener';
+        document.body.append(link);
+        link.click();
+        link.remove();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      atualizarStatusBackup(status, MENSAGEM_BACKUP_EXPORTADO);
+    } catch {
+      atualizarStatusBackup(status, MENSAGENS_BACKUP.exportacaoIndisponivel, true);
+    }
+  });
+
+  return criar(
+    'section',
+    { class: 'card cartao-backup', 'aria-labelledby': 'titulo-backup' },
+    [
+      criar('h2', { id: 'titulo-backup' }, [MENSAGENS_BACKUP.titulo]),
+      criar('p', { class: 'dica' }, [MENSAGENS_BACKUP.descricao]),
+      criar('div', { class: 'acoes-backup' }, [
+        botaoExportar,
+        controles.botaoImportar,
+        controles.inputArquivo,
+      ]),
+      controles.confirmacao,
+      status,
+    ],
+  );
+}
+
 function montarTelaProgresso(
   resumo: ResumoProgresso,
   avisoGravacao: string | null,
   aoAbrirGrade: () => void,
   aoAbrirDeposito: () => void,
   aoAbrirCompartilhar: () => void,
+  cartaoBackup: HTMLElement,
   mensagemRetorno: string | null = null,
 ): HTMLElement {
   const cabecalho = criar('header', { class: 'cabecalho cabecalho-progresso' }, [
@@ -462,6 +650,7 @@ function montarTelaProgresso(
     montarCartaoNivel(resumo),
     montarCartaoMissao(resumo),
     montarCartaoConquista(resumo),
+    cartaoBackup,
     criar('p', { class: 'aviso-dinheiro' }, [
       'Este aplicativo não é banco, não guarda seu dinheiro e não faz pagamentos. Ele apenas organiza o seu desafio; o depósito você faz na sua conta ou cofrinho.',
     ]),
@@ -1068,6 +1257,13 @@ export function iniciarApp(
       aplicacao.gravacao !== null && !aplicacao.gravacao.ok
         ? aplicacao.gravacao.mensagem
         : null;
+    const cartaoBackup = montarCartaoBackup(
+      aplicacao.estado,
+      armazenamento,
+      (estadoImportado) => {
+        mostrarInicio(estadoImportado, mensagemBackupImportado(estadoImportado.riscos.length));
+      },
+    );
     raiz.replaceChildren(
       montarTelaProgresso(
         aplicacao.resumo,
@@ -1081,6 +1277,7 @@ export function iniciarApp(
         () => {
           mostrarCompartilhar(aplicacao.estado);
         },
+        cartaoBackup,
         mensagemRetorno,
       ),
     );
@@ -1763,15 +1960,32 @@ export function iniciarApp(
       mostrarConfiguracao();
     });
 
+    const statusBackup = criar('p', {
+      class: 'status-backup',
+      role: 'status',
+      'aria-live': 'polite',
+      hidden: true,
+    });
+    const controlesImportacao = criarControlesImportacaoBackup(
+      armazenamento,
+      statusBackup,
+      (estadoImportado) => {
+        mostrarInicio(estadoImportado, mensagemBackupImportado(estadoImportado.riscos.length));
+      },
+      'botao-principal',
+    );
+
     const cabecalho = criar('header', { class: 'cabecalho' }, [
       criar('p', { class: 'marca' }, ['Desafio 365']),
       criar('h1', {}, ['Vamos recuperar seu desafio']),
     ]);
     const cartao = criar('section', { class: 'card pilha' }, [
       criar('p', { class: 'texto-aviso' }, [leitura.mensagem]),
-      criar('p', { class: 'dica' }, [
-        'A importação de backup chega em uma próxima etapa. Esse conteúdo continua guardado até você escolher começar do zero.',
-      ]),
+      criar('p', { class: 'dica' }, [MENSAGENS_BACKUP.orientacaoCorrompido]),
+      controlesImportacao.botaoImportar,
+      controlesImportacao.inputArquivo,
+      controlesImportacao.confirmacao,
+      statusBackup,
       botaoComecar,
       confirmacao,
       erroReset,
