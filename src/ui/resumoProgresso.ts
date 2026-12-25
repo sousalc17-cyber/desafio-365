@@ -1,4 +1,4 @@
-import { avaliarConquistas } from '../domain/achievements';
+import { CONQUISTAS, avaliarConquistas } from '../domain/achievements';
 import type { ConquistaAvaliada, IdConquista, UnidadeProgresso } from '../domain/achievements';
 import { calcularNivel } from '../domain/level';
 import type { ResumoNivel } from '../domain/level';
@@ -43,6 +43,18 @@ export interface ResumoConquista {
   readonly unidade: UnidadeProgresso;
 }
 
+/** Medalha do catálogo com situação e progresso, para a tela de Medalhas e o menu. */
+export interface ResumoMedalha {
+  readonly id: IdConquista;
+  readonly nome: string;
+  readonly descricao: string;
+  readonly situacao: 'desbloqueada' | 'futura';
+  readonly progressoAtual: number;
+  readonly meta: number;
+  readonly falta: number;
+  readonly unidade: UnidadeProgresso;
+}
+
 /**
  * Retrato testável da tela inicial de progresso. Todos os números vêm das lógicas
  * aprovadas nas issues #3 a #8; nenhum total gigante do modo é exposto.
@@ -66,6 +78,9 @@ export interface ResumoProgresso {
   readonly motivoSemMissao: 'sem-valores-livres' | null;
   readonly conquista: ResumoConquista | null;
   readonly todasConquistas: boolean;
+  readonly medalhas: readonly ResumoMedalha[];
+  readonly medalhasDesbloqueadas: number;
+  readonly totalMedalhas: number;
 }
 
 /** Resultado da sincronização mínima ao abrir a tela, sem gravar nada por conta própria. */
@@ -219,6 +234,18 @@ export function montarResumo(
         estado.gamificacao.idsConquistasDesbloqueadas,
       )
     : null;
+  const medalhas: ResumoMedalha[] = conquistas.ok
+    ? conquistas.avaliacao.conquistas.map((item) => ({
+        id: item.id,
+        nome: item.nome,
+        descricao: item.descricao,
+        situacao: item.situacao,
+        progressoAtual: item.progressoAtual,
+        meta: item.meta,
+        falta: item.falta,
+        unidade: item.unidade,
+      }))
+    : [];
 
   return {
     modo: estado.modo,
@@ -241,6 +268,9 @@ export function montarResumo(
     todasConquistas: conquistas.ok
       ? conquistas.avaliacao.conquistas.every((item) => item.situacao === 'desbloqueada')
       : false,
+    medalhas,
+    medalhasDesbloqueadas: medalhas.filter((item) => item.situacao === 'desbloqueada').length,
+    totalMedalhas: CONQUISTAS.length,
   };
 }
 

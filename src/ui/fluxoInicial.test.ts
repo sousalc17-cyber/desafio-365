@@ -89,7 +89,9 @@ function estadoComProgresso(): EstadoPersistido {
     dataFinalDesafio: '2026-03-31',
     diasDePagamento: [5, 20],
     tetoDiario: 25,
+    nome: 'Ana Souza',
     apelido: 'Ana',
+    arroba: 'anasouza',
     gamificacao: {
       idsConquistasDesbloqueadas: ['primeiro-risco'],
       missoesCumpridas: 1,

@@ -91,7 +91,9 @@ describe('montar estado inicial nos dois modos', () => {
       dataFinalDesafio: '2026-03-31',
       diasDePagamento: [5],
       tetoDiario: null,
+      nome: '',
       apelido: '',
+      arroba: '',
       gamificacao: criarGamificacaoInicial(),
     });
     expect(estado.gamificacao).toEqual({
@@ -176,6 +178,53 @@ describe('montar estado inicial nos dois modos', () => {
     expect(semOpcionais.tetoDiario).toBeNull();
     expect(semOpcionais.apelido).toBe('');
   });
+
+  it('perfil: aceita nome, apelido e arroba com espaços removidos e @ inicial opcional', () => {
+    const estado = estadoDe(
+      montarEstadoInicial(
+        entradaBase({
+          nome: '  Ana Souza  ',
+          apelido: '  Aninha  ',
+          arroba: '  @ana.souza_1  ',
+        }),
+      ),
+    );
+    expect(estado.nome).toBe('Ana Souza');
+    expect(estado.apelido).toBe('Aninha');
+    expect(estado.arroba).toBe('ana.souza_1');
+
+    const semArroba = estadoDe(montarEstadoInicial(entradaBase({ arroba: '@@@' })));
+    expect(semArroba.arroba).toBe('');
+
+    const noLimite = estadoDe(
+      montarEstadoInicial(
+        entradaBase({
+          nome: 'n'.repeat(40),
+          apelido: 'a'.repeat(30),
+          arroba: 'r'.repeat(20),
+        }),
+      ),
+    );
+    expect(noLimite.nome).toHaveLength(40);
+    expect(noLimite.apelido).toHaveLength(30);
+    expect(noLimite.arroba).toHaveLength(20);
+
+    const soEspacos = estadoDe(
+      montarEstadoInicial(entradaBase({ nome: '   ', apelido: '  ', arroba: '   ' })),
+    );
+    expect(soEspacos.nome).toBe('');
+    expect(soEspacos.apelido).toBe('');
+    expect(soEspacos.arroba).toBe('');
+    const ausentes = estadoDe(
+      montarEstadoInicial({
+        modo: '30',
+        hoje: '2026-03-02',
+        primeiroDiaPagamento: '5',
+      }),
+    );
+    expect(ausentes.nome).toBe('');
+    expect(ausentes.arroba).toBe('');
+  });
 });
 
 describe('recusas amigáveis sem gerar estado', () => {
@@ -238,6 +287,20 @@ describe('recusas amigáveis sem gerar estado', () => {
     ).toBe(MENSAGENS_CONFIGURACAO.apelidoLongo);
   });
 
+  it('recusa nome com mais de 40 caracteres, arroba longa ou com caracteres inválidos', () => {
+    expect(
+      errosDe(montarEstadoInicial(entradaBase({ nome: 'n'.repeat(41) }))),
+    ).toEqual({ nome: MENSAGENS_CONFIGURACAO.nomeLongo });
+    expect(
+      errosDe(montarEstadoInicial(entradaBase({ arroba: 'r'.repeat(21) }))),
+    ).toEqual({ arroba: MENSAGENS_CONFIGURACAO.arrobaLonga });
+    for (const arroba of ['ana souza', 'ana!', 'ana@casa', 'ana/souza', 'ana,1']) {
+      expect(errosDe(montarEstadoInicial(entradaBase({ arroba })))).toEqual({
+        arroba: MENSAGENS_CONFIGURACAO.arrobaInvalida,
+      });
+    }
+  });
+
   it('recusa data de hoje e modo inválidos', () => {
     for (const hoje of ['2026-02-30', '02/03/2026', '', '2026-13-01']) {
       expect(errosDe(montarEstadoInicial(entradaBase({ hoje })))).toEqual({
@@ -272,12 +335,16 @@ describe('recusas amigáveis sem gerar estado', () => {
           primeiroDiaPagamento: 'x',
           segundoDiaPagamento: 'y',
           tetoDiario: '0',
+          nome: 'n'.repeat(41),
           apelido: 'x'.repeat(31),
+          arroba: 'ana souza',
         }),
       ),
     );
     expect(Object.keys(varios).sort()).toEqual([
       'apelido',
+      'arroba',
+      'nome',
       'primeiroDiaPagamento',
       'segundoDiaPagamento',
       'tetoDiario',
@@ -310,7 +377,7 @@ describe('pureza e textos da configuração', () => {
 
   it('todas as orientações são curtas, gentis e evitam o glossário proibido', () => {
     const mensagens = Object.values(MENSAGENS_CONFIGURACAO);
-    expect(mensagens).toHaveLength(7);
+    expect(Object.values(MENSAGENS_CONFIGURACAO)).toHaveLength(10);
     expect(Object.isFrozen(MENSAGENS_CONFIGURACAO)).toBe(true);
     for (const mensagem of mensagens) {
       expect(mensagem.length).toBeGreaterThan(0);

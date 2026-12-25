@@ -31,7 +31,9 @@ function estado30(): EstadoPersistido {
     dataFinalDesafio: '2027-03-01',
     diasDePagamento: [5, 20],
     tetoDiario: 25,
+    nome: 'Ana Souza',
     apelido: 'Ana',
+    arroba: 'anasouza',
     gamificacao: {
       idsConquistasDesbloqueadas: ['primeiro-risco', 'sobrou'],
       missoesCumpridas: 2,
@@ -64,7 +66,9 @@ function estado365(): EstadoPersistido {
     dataFinalDesafio: '2026-12-31',
     diasDePagamento: [10],
     tetoDiario: null,
+    nome: '',
     apelido: '',
+    arroba: '',
     gamificacao: {
       idsConquistasDesbloqueadas: ['primeiro-risco', 'tres-dias', 'novo-recorde'],
       missoesCumpridas: 1,
@@ -423,6 +427,30 @@ describe('serialização, pureza e textos', () => {
 
     // Objetos diferentes com o mesmo conteúdo geram o mesmo texto.
     expect(serializarEstado(estado30())).toBe(primeiro);
+  });
+
+  it('estado antigo sem nome e arroba carrega sem perder nada nem regravar o bruto', () => {
+    const antigo = estadoParaJson(estado30());
+    delete antigo.nome;
+    delete antigo.arroba;
+    const bruto = JSON.stringify(antigo, null, 2);
+    const { armazenamento, dados, contagem } = criarArmazenamento({ [CHAVE_ESTADO]: bruto });
+    const leitura = carregarEstado(armazenamento);
+    expect(leitura.situacao).toBe('ok');
+    if (leitura.situacao !== 'ok') return;
+    expect(leitura.estado.nome).toBe('');
+    expect(leitura.estado.arroba).toBe('');
+    expect(leitura.estado).toEqual({ ...estado30(), nome: '', arroba: '' });
+    expect(leitura.estado.riscos).toEqual(estado30().riscos);
+    expect(dados.get(CHAVE_ESTADO)).toBe(bruto);
+    expect(contagem.gravacoes).toBe(0);
+    expect(contagem.remocoes).toBe(0);
+
+    // O próximo salvamento legítimo já grava o formato novo com os campos vazios.
+    expect(salvarEstado(armazenamento, leitura.estado)).toEqual({ ok: true });
+    expect(contagem.gravacoes).toBe(1);
+    expect(serializarEstado(leitura.estado)).toContain('"nome": ""');
+    expect(serializarEstado(leitura.estado)).toContain('"arroba": ""');
   });
 
   it('carregar não altera o texto salvo nem grava por cima', () => {

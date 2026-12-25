@@ -1,7 +1,14 @@
 import { ehDataCivilValida, somarDias } from '../domain/dates';
 import { MODOS } from '../domain/grid';
 import type { DataCivil, ModoDesafio } from '../domain/types';
-import { TAMANHO_MAXIMO_APELIDO, criarEstadoInicialPersistido } from './state';
+import {
+  FORMATO_ARROBA,
+  TAMANHO_MAXIMO_APELIDO,
+  TAMANHO_MAXIMO_ARROBA,
+  TAMANHO_MAXIMO_NOME,
+  criarEstadoInicialPersistido,
+  normalizarArroba,
+} from './state';
 import type { EstadoPersistido } from './state';
 
 /** Textos curtos e gentis da configuração inicial, no tom do README. */
@@ -11,7 +18,10 @@ export const MENSAGENS_CONFIGURACAO = Object.freeze({
   diaForaDoIntervalo: 'O dia de pagamento precisa ser um número inteiro de 1 a 31.',
   diaRepetido: 'Os dois dias de pagamento precisam ser diferentes.',
   tetoInvalido: 'O teto diário precisa ser um valor inteiro em reais, a partir de R$ 1, ou ficar vazio.',
+  nomeLongo: 'O nome pode ter até 40 caracteres. Pode ficar vazio.',
   apelidoLongo: 'O apelido pode ter até 30 caracteres. Pode ficar vazio.',
+  arrobaLonga: 'A arroba pode ter até 20 caracteres. Pode ficar vazia.',
+  arrobaInvalida: 'Use letras, números, ponto, hífen ou sublinhado na arroba, sem espaços.',
   dataHojeInvalida: 'Não conseguimos identificar a data de hoje. Tente de novo em outro momento.',
 });
 
@@ -22,7 +32,9 @@ export interface EntradaConfiguracao {
   readonly primeiroDiaPagamento: string;
   readonly segundoDiaPagamento?: string;
   readonly tetoDiario?: string;
+  readonly nome?: string;
   readonly apelido?: string;
+  readonly arroba?: string;
 }
 
 /** Orientações curtas junto de cada campo; ausente quando o campo está válido. */
@@ -32,7 +44,9 @@ export interface ErrosConfiguracao {
   readonly primeiroDiaPagamento?: string;
   readonly segundoDiaPagamento?: string;
   readonly tetoDiario?: string;
+  readonly nome?: string;
   readonly apelido?: string;
+  readonly arroba?: string;
 }
 
 export type ResultadoConfiguracao =
@@ -94,7 +108,9 @@ export function montarEstadoInicial(entrada: EntradaConfiguracao): ResultadoConf
     primeiroDiaPagamento?: string;
     segundoDiaPagamento?: string;
     tetoDiario?: string;
+    nome?: string;
     apelido?: string;
+    arroba?: string;
   } = {};
 
   const modo: ModoDesafio | null =
@@ -149,12 +165,32 @@ export function montarEstadoInicial(entrada: EntradaConfiguracao): ResultadoConf
     }
   }
 
+  const nomeTexto = typeof entrada.nome === 'string' ? entrada.nome.trim() : '';
+  let nome = '';
+  if (nomeTexto.length > TAMANHO_MAXIMO_NOME) {
+    erros.nome = MENSAGENS_CONFIGURACAO.nomeLongo;
+  } else {
+    nome = nomeTexto;
+  }
+
   const apelidoTexto = typeof entrada.apelido === 'string' ? entrada.apelido.trim() : '';
   let apelido = '';
   if (apelidoTexto.length > TAMANHO_MAXIMO_APELIDO) {
     erros.apelido = MENSAGENS_CONFIGURACAO.apelidoLongo;
   } else {
     apelido = apelidoTexto;
+  }
+
+  const arrobaSemArrobas = normalizarArroba(
+    typeof entrada.arroba === 'string' ? entrada.arroba : '',
+  );
+  let arroba = '';
+  if (arrobaSemArrobas.length > TAMANHO_MAXIMO_ARROBA) {
+    erros.arroba = MENSAGENS_CONFIGURACAO.arrobaLonga;
+  } else if (arrobaSemArrobas.length > 0 && !FORMATO_ARROBA.test(arrobaSemArrobas)) {
+    erros.arroba = MENSAGENS_CONFIGURACAO.arrobaInvalida;
+  } else {
+    arroba = arrobaSemArrobas;
   }
 
   if (Object.keys(erros).length > 0 || modo === null || datas === null) {
@@ -169,7 +205,9 @@ export function montarEstadoInicial(entrada: EntradaConfiguracao): ResultadoConf
       dataFinalDesafio: datas.dataFinal,
       diasDePagamento,
       tetoDiario,
+      nome,
       apelido,
+      arroba,
     }),
   };
 }

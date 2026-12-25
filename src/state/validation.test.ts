@@ -19,7 +19,9 @@ function estado30(): EstadoPersistido {
     dataFinalDesafio: '2027-03-01',
     diasDePagamento: [5, 20],
     tetoDiario: 25,
+    nome: 'Ana Souza',
     apelido: 'Ana',
+    arroba: 'anasouza',
     gamificacao: {
       idsConquistasDesbloqueadas: ['primeiro-risco', 'sobrou'],
       missoesCumpridas: 2,
@@ -52,7 +54,9 @@ function estado365(): EstadoPersistido {
     dataFinalDesafio: '2026-12-31',
     diasDePagamento: [10],
     tetoDiario: null,
+    nome: '',
     apelido: '',
+    arroba: '',
     gamificacao: {
       idsConquistasDesbloqueadas: ['primeiro-risco', 'tres-dias', 'novo-recorde'],
       missoesCumpridas: 1,
@@ -583,6 +587,68 @@ describe('teto diário, apelido e gamificação', () => {
           }),
         ),
       ).toBe('aviso-congelamento-invalido');
+    }
+  });
+});
+
+describe('migração segura de nome e arroba', () => {
+  it('estado antigo sem nome nem arroba continua válido e entra com os padrões vazios', () => {
+    const antigo = comAlteracao(estado30(), (copia) => {
+      delete copia.nome;
+      delete copia.arroba;
+    });
+    const resultado = validarEstadoPersistido(antigo);
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    expect(resultado.estado.nome).toBe('');
+    expect(resultado.estado.arroba).toBe('');
+    expect(resultado.estado).toEqual({ ...estado30(), nome: '', arroba: '' });
+    expect(resultado.estado.riscos).toEqual(estado30().riscos);
+    expect(resultado.estado.gamificacao).toEqual(estado30().gamificacao);
+  });
+
+  it('aceita nome e arroba nos limites e formatos válidos', () => {
+    const valido = comAlteracao(estado30(), (copia) => {
+      copia.nome = 'n'.repeat(40);
+      copia.arroba = 'joão.silva_1-2';
+    });
+    const resultado = validarEstadoPersistido(valido);
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    expect(resultado.estado.arroba).toBe('joão.silva_1-2');
+
+    for (const arroba of ['', 'ana', 'a'.repeat(20), 'ana_1', 'ana-souza', 'ana.souza']) {
+      expect(
+        validarEstadoPersistido(comAlteracao(estado30(), (copia) => (copia.arroba = arroba)))
+          .ok,
+      ).toBe(true);
+    }
+    expect(
+      validarEstadoPersistido(comAlteracao(estado30(), (copia) => (copia.nome = ''))).ok,
+    ).toBe(true);
+  });
+
+  it('recusa nome e arroba com tipo ou formato inválido', () => {
+    for (const nome of [null, 123, {}, [], 'n'.repeat(41)]) {
+      expect(codigoDe(comAlteracao(estado30(), (copia) => (copia.nome = nome)))).toBe(
+        'nome-invalido',
+      );
+    }
+    for (const arroba of [
+      null,
+      123,
+      {},
+      [],
+      'a'.repeat(21),
+      '@ana',
+      'ana souza',
+      'ana!',
+      'ana@casa',
+      'ana/souza',
+    ]) {
+      expect(codigoDe(comAlteracao(estado30(), (copia) => (copia.arroba = arroba)))).toBe(
+        'arroba-invalida',
+      );
     }
   });
 });

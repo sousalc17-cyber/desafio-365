@@ -7,8 +7,25 @@ export const APLICATIVO = 'desafio-365';
 /** Versão do formato persistido; começa em 1. */
 export const VERSAO_FORMATO = 1;
 
-/** Tamanho máximo aceito para o apelido opcional do card. */
+/** Tamanho máximo aceito para o nome opcional do perfil. */
+export const TAMANHO_MAXIMO_NOME = 40;
+
+/** Tamanho máximo aceito para o apelido opcional do card e do perfil. */
 export const TAMANHO_MAXIMO_APELIDO = 30;
+
+/** Tamanho máximo aceito para a arroba opcional do perfil, sem o @. */
+export const TAMANHO_MAXIMO_ARROBA = 20;
+
+/** Formato aceito para a arroba, já sem o @: letras, números, ponto, hífen ou sublinhado. */
+export const FORMATO_ARROBA = /^[\p{L}\p{N}._-]+$/u;
+
+/**
+ * Remove espaços das pontas e o @ inicial digitado pela pessoa. Pura e usada
+ * tanto na configuração inicial quanto na validação do estado salvo.
+ */
+export function normalizarArroba(texto: string): string {
+  return texto.trim().replace(/^@+/, '');
+}
 
 /** Tamanho máximo aceito para o texto do último aviso de congelamento mostrado. */
 export const TAMANHO_MAXIMO_MENSAGEM_AVISO = 300;
@@ -46,7 +63,9 @@ export interface EstadoPersistido {
   readonly dataFinalDesafio: DataCivil;
   readonly diasDePagamento: readonly number[];
   readonly tetoDiario: number | null;
+  readonly nome: string;
   readonly apelido: string;
+  readonly arroba: string;
   readonly gamificacao: GamificacaoPersistida;
 }
 
@@ -57,7 +76,9 @@ export interface ConfiguracaoInicialEstado {
   readonly dataFinalDesafio: DataCivil;
   readonly diasDePagamento: readonly number[];
   readonly tetoDiario?: number | null;
+  readonly nome?: string;
   readonly apelido?: string;
+  readonly arroba?: string;
 }
 
 /** Gamificação zerada de um desafio novo. */
@@ -84,7 +105,9 @@ export function criarEstadoInicialPersistido(config: ConfiguracaoInicialEstado):
     dataFinalDesafio: config.dataFinalDesafio,
     diasDePagamento: [...config.diasDePagamento],
     tetoDiario: config.tetoDiario ?? null,
+    nome: config.nome ?? '',
     apelido: config.apelido ?? '',
+    arroba: config.arroba ?? '',
     gamificacao: criarGamificacaoInicial(),
   };
 }
@@ -103,7 +126,9 @@ export function estadoParaJson(estado: EstadoPersistido): Record<string, unknown
     dataFinalDesafio: estado.dataFinalDesafio,
     diasDePagamento: [...estado.diasDePagamento],
     tetoDiario: estado.tetoDiario,
+    nome: estado.nome,
     apelido: estado.apelido,
+    arroba: estado.arroba,
     gamificacao: {
       idsConquistasDesbloqueadas: [...estado.gamificacao.idsConquistasDesbloqueadas],
       missoesCumpridas: estado.gamificacao.missoesCumpridas,

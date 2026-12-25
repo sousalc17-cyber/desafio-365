@@ -170,6 +170,35 @@ describe('resumo da tela inicial — Desafio 30', () => {
     });
     expect(resumo.todasConquistas).toBe(false);
   });
+
+  it('lista as 10 medalhas com situação e progresso para a tela de Medalhas e o contador do menu', () => {
+    expect(resumo.totalMedalhas).toBe(10);
+    expect(resumo.medalhas).toHaveLength(10);
+    expect(resumo.medalhasDesbloqueadas).toBe(1);
+    expect(
+      resumo.medalhas
+        .filter((medalha) => medalha.situacao === 'desbloqueada')
+        .map((medalha) => medalha.id),
+    ).toEqual(['primeiro-risco']);
+    expect(resumo.medalhas[0]).toEqual({
+      id: 'primeiro-risco',
+      nome: 'Primeiro risco',
+      descricao: 'Você riscou seu primeiro valor. O jogo começou.',
+      situacao: 'desbloqueada',
+      progressoAtual: 1,
+      meta: 1,
+      falta: 0,
+      unidade: 'valores',
+    });
+    const futura = resumo.medalhas.find((medalha) => medalha.situacao === 'futura');
+    expect(futura).toBeDefined();
+    if (futura) {
+      expect(futura.falta).toBeGreaterThan(0);
+      expect(futura.progressoAtual + futura.falta).toBe(futura.meta);
+      expect(futura.nome.length).toBeGreaterThan(0);
+      expect(futura.descricao.length).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('resumo da tela inicial — Desafio 365', () => {

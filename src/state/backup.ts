@@ -58,8 +58,12 @@ export const MENSAGENS_IMPORTACAO: Readonly<Record<CodigoErroImportacao, string>
     'Esse backup repete um dia de pagamento. Escolha outro arquivo. Nada foi alterado.',
   'teto-diario-invalido':
     'Esse backup tem um teto diário inválido. Escolha outro arquivo. Nada foi alterado.',
+  'nome-invalido':
+    'Esse backup tem um nome inválido. Escolha outro arquivo. Nada foi alterado.',
   'apelido-invalido':
     'Esse backup tem um apelido inválido. Escolha outro arquivo. Nada foi alterado.',
+  'arroba-invalida':
+    'Esse backup tem uma arroba inválida. Escolha outro arquivo. Nada foi alterado.',
   'gamificacao-invalida':
     'Esse backup tem dados de gamificação incompletos. Escolha outro arquivo. Nada foi alterado.',
   'conquistas-invalidas':

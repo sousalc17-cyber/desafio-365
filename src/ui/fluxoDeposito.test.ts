@@ -83,7 +83,9 @@ function criarEstado(
     dataFinalDesafio: '2026-03-31',
     diasDePagamento: [20],
     tetoDiario: null,
+    nome: '',
     apelido: '',
+    arroba: '',
     ...resto,
     gamificacao: { ...criarGamificacaoInicial(), ...gamificacao },
   };

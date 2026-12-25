@@ -26,7 +26,9 @@ function estado30(): EstadoPersistido {
     dataFinalDesafio: '2027-03-01',
     diasDePagamento: [5, 20],
     tetoDiario: 25,
+    nome: 'Ana Souza',
     apelido: 'Ana',
+    arroba: 'anasouza',
     gamificacao: {
       idsConquistasDesbloqueadas: ['primeiro-risco', 'sobrou'],
       missoesCumpridas: 2,
@@ -59,7 +61,9 @@ function estado365(): EstadoPersistido {
     dataFinalDesafio: '2026-12-31',
     diasDePagamento: [10],
     tetoDiario: null,
+    nome: '',
     apelido: '',
+    arroba: '',
     gamificacao: {
       idsConquistasDesbloqueadas: ['primeiro-risco', 'tres-dias', 'novo-recorde'],
       missoesCumpridas: 1,
@@ -200,6 +204,18 @@ describe('exportar, limpar os dados locais, importar e restaurar', () => {
     }
   });
 
+  it('aceita backup antigo sem nome e arroba, preenchendo os padrões vazios', () => {
+    const objeto = backupDe(estado30());
+    delete objeto.nome;
+    delete objeto.arroba;
+    const resultado = importarBackup(textoDe(objeto));
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    expect(resultado.estado.nome).toBe('');
+    expect(resultado.estado.arroba).toBe('');
+    expect(resultado.estado).toEqual({ ...estado30(), nome: '', arroba: '' });
+  });
+
   it('aceita backup com marcador em outra ordem de chaves', () => {
     const estado = estado30();
     const texto = textoDe({
@@ -327,6 +343,12 @@ describe('importação recusada com clareza e sem tocar no progresso salvo', () 
       ['teto-diario-invalido', (o) => (o.tetoDiario = 0)],
       ['apelido-invalido', (o) => (o.apelido = 123)],
       ['apelido-invalido', (o) => delete o.apelido],
+      ['nome-invalido', (o) => (o.nome = 123)],
+      ['nome-invalido', (o) => (o.nome = 'n'.repeat(41))],
+      ['arroba-invalida', (o) => (o.arroba = 123)],
+      ['arroba-invalida', (o) => (o.arroba = '@ana')],
+      ['arroba-invalida', (o) => (o.arroba = 'ana souza')],
+      ['arroba-invalida', (o) => (o.arroba = 'a'.repeat(21))],
       ['campo-desconhecido', (o) => (o.extra = true)],
       ['gamificacao-invalida', (o) => delete gamificacaoDe(o).recordeAnterior],
       ['conquista-desconhecida', (o) => (gamificacaoDe(o).idsConquistasDesbloqueadas = ['outra'])],

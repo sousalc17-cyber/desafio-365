@@ -4,8 +4,11 @@ import { ehDataCivilValida } from '../domain/dates';
 import { valorPertenceAoModo } from '../domain/grid';
 import type { DataCivil, ModoDesafio, Risco } from '../domain/types';
 import {
+  FORMATO_ARROBA,
   TAMANHO_MAXIMO_APELIDO,
+  TAMANHO_MAXIMO_ARROBA,
   TAMANHO_MAXIMO_MENSAGEM_AVISO,
+  TAMANHO_MAXIMO_NOME,
   VERSAO_FORMATO,
 } from './state';
 import type {
@@ -31,7 +34,9 @@ export type CodigoProblema =
   | 'dia-de-pagamento-fora-do-intervalo'
   | 'dia-de-pagamento-repetido'
   | 'teto-diario-invalido'
+  | 'nome-invalido'
   | 'apelido-invalido'
+  | 'arroba-invalida'
   | 'gamificacao-invalida'
   | 'conquistas-invalidas'
   | 'conquista-desconhecida'
@@ -54,7 +59,9 @@ const CAMPOS_ESTADO: ReadonlySet<string> = new Set([
   'dataFinalDesafio',
   'diasDePagamento',
   'tetoDiario',
+  'nome',
   'apelido',
+  'arroba',
   'gamificacao',
 ]);
 
@@ -105,7 +112,8 @@ function falha(codigo: CodigoProblema, motivo: string): ResultadoValidacao {
 
 /**
  * Valida por completo um estado persistido, sem corrigir nem descartar nada.
- * Qualquer campo ausente, desconhecido ou inválido torna o estado inválido.
+ * Qualquer campo desconhecido ou inválido torna o estado inválido. Nome e arroba
+ * podem faltar em estados antigos e entram com padrão vazio (migração segura).
  * Reaproveita as regras do domínio: modo/valores (`grid`), datas civis (`dates`),
  * medalhas conhecidas (`achievements`) e formato dos ids de missão (`mission`).
  *
@@ -229,12 +237,42 @@ export function validarEstadoPersistido(valor: unknown): ResultadoValidacao {
     );
   }
 
+  // O nome e a arroba podem faltar em estados salvos antes da issue #17.
+  // Nesse caso entram com padrão vazio, sem descartar nem alterar o resto do estado.
+  const nomeBruto = valor.nome;
+  let nome = '';
+  if (nomeBruto !== undefined) {
+    if (typeof nomeBruto !== 'string' || nomeBruto.length > TAMANHO_MAXIMO_NOME) {
+      return falha(
+        'nome-invalido',
+        `O nome precisa ser um texto de até ${TAMANHO_MAXIMO_NOME} caracteres.`,
+      );
+    }
+    nome = nomeBruto;
+  }
+
   const apelido = valor.apelido;
   if (typeof apelido !== 'string' || apelido.length > TAMANHO_MAXIMO_APELIDO) {
     return falha(
       'apelido-invalido',
       `O apelido precisa ser um texto de até ${TAMANHO_MAXIMO_APELIDO} caracteres.`,
     );
+  }
+
+  const arrobaBruta = valor.arroba;
+  let arroba = '';
+  if (arrobaBruta !== undefined) {
+    if (
+      typeof arrobaBruta !== 'string' ||
+      arrobaBruta.length > TAMANHO_MAXIMO_ARROBA ||
+      (arrobaBruta.length > 0 && !FORMATO_ARROBA.test(arrobaBruta))
+    ) {
+      return falha(
+        'arroba-invalida',
+        `A arroba precisa ser um texto de até ${TAMANHO_MAXIMO_ARROBA} caracteres, sem @ e sem espaços.`,
+      );
+    }
+    arroba = arrobaBruta;
   }
 
   const gamificacaoBruta = valor.gamificacao;
@@ -388,7 +426,9 @@ export function validarEstadoPersistido(valor: unknown): ResultadoValidacao {
       dataFinalDesafio: dataFinal,
       diasDePagamento,
       tetoDiario,
+      nome,
       apelido,
+      arroba,
       gamificacao,
     },
   };
