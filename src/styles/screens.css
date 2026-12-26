@@ -444,23 +444,113 @@ h2 {
   color: var(--cor-texto-suave);
 }
 
+/* Início gamificado (issue #18): saldo animado, anel do ano, sequência e nível. */
+
 .cartao-progresso {
   display: flex;
   flex-direction: column;
-  gap: var(--esp-2);
+  gap: var(--esp-4);
   padding: var(--esp-5) var(--esp-4);
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-lg);
-  background: var(--cor-superficie);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(240, 180, 41, 0.16) 0%, transparent 58%),
+    var(--cor-superficie);
   box-shadow: var(--sombra-card);
+}
+
+.cartao-progresso__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+.cartao-progresso__saldo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rotulo--com-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.rotulo__icone {
+  width: 1rem;
+  height: 1rem;
+  color: var(--cor-acento-escuro);
+}
+
+.cartao-progresso__anel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-1);
+  flex: 0 0 auto;
+  width: 104px;
+}
+
+.anel-progresso {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+}
+
+.anel-progresso__desenho {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.anel-progresso__trilho {
+  fill: none;
+  stroke: var(--cor-superficie-suave);
+  stroke-width: 8;
+}
+
+.anel-progresso__valor {
+  fill: none;
+  stroke: var(--cor-acento-escuro);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: var(--anel-circunferencia) var(--anel-circunferencia);
+  stroke-dashoffset: var(--anel-deslocamento);
+  animation: anel-preencher 900ms var(--curva-suave) backwards;
+}
+
+.anel-progresso__valor--vazio {
+  opacity: 0;
+}
+
+.anel-progresso__centro {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.anel-progresso__icone {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--cor-acento-escuro);
 }
 
 .valor-guardado {
   width: fit-content;
+  max-width: 100%;
   margin: 0;
   padding: 0 0.12em 0.04em;
   font-family: var(--fonte-titulo);
-  font-size: var(--texto-2xl);
+  font-size: clamp(2rem, 9vw, 2.5rem);
   font-weight: 800;
   line-height: 0.98;
   letter-spacing: -0.04em;
@@ -486,6 +576,213 @@ h2 {
   margin: 0;
   font-size: var(--texto-sm);
   color: var(--cor-texto-suave);
+}
+
+.cartao-progresso__anel .percentual-grade {
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dupla-gamificacao {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--esp-3);
+  align-items: stretch;
+}
+
+.cartao-gamificacao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  min-width: 0;
+  padding: 0.625rem;
+  border-radius: var(--raio-md);
+}
+
+.cartao-gamificacao__cabecalho,
+.cartao-nivel__cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cartao-gamificacao__cabecalho h2,
+.cartao-nivel__cabecalho h2 {
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.cartao-gamificacao__icone,
+.cartao-nivel__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--cor-superficie-acento-forte);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-acento);
+  color: var(--cor-acento-escuro);
+}
+
+.cartao-gamificacao__icone--chama {
+  border-color: var(--cor-celebracao);
+  background: var(--cor-celebracao-clara);
+}
+
+.cartao-gamificacao__icone-svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.icone--chama {
+  fill: var(--cor-celebracao);
+  fill-opacity: 0.42;
+}
+
+.cartao-sequencia__valor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem;
+  margin: 0;
+  line-height: 1;
+}
+
+.cartao-sequencia__valor strong {
+  font-family: var(--fonte-titulo);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--cor-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.cartao-sequencia__valor span {
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--cor-texto-suave);
+}
+
+.cartao-sequencia__detalhe {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-top: var(--esp-2);
+  border-top: 1px solid var(--cor-borda);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.cartao-gamificacao__texto {
+  font-size: var(--texto-sm);
+  line-height: 1.4;
+  color: var(--cor-texto);
+}
+
+.barra-xp {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  margin-top: var(--esp-1);
+  overflow: hidden;
+  border: 1px solid var(--cor-borda-forte);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie);
+}
+
+.barra-xp__preenchimento {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--cor-acento);
+  background-image: linear-gradient(90deg, var(--cor-acento-escuro), var(--cor-acento));
+  transition: width var(--transicao-media);
+}
+
+.cartao-nivel__falta {
+  margin: 0;
+  font-size: var(--texto-xs);
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+
+.trilha-niveis {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+}
+
+.trilha-niveis__marco {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 22px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-sm);
+  background: var(--cor-superficie-suave);
+  color: var(--cor-texto-suave);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.trilha-niveis__marco--alcancado {
+  border-color: var(--cor-acento-escuro);
+  background: var(--cor-acento-escuro);
+  color: var(--cor-superficie);
+}
+
+.trilha-niveis__marco--atual {
+  border-color: var(--cor-acento-escuro);
+  background: var(--cor-celebracao);
+  color: var(--cor-texto);
+}
+
+.cartao-nivel--medalhas {
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  border-radius: var(--raio-lg);
+  background:
+    radial-gradient(110% 100% at 0% 0%, rgba(238, 108, 47, 0.08) 0%, transparent 55%),
+    var(--cor-superficie);
+  box-shadow: var(--sombra-card);
+}
+
+.cartao-nivel--medalhas .cartao-nivel__icone {
+  width: 36px;
+  height: 36px;
+}
+
+.cartao-nivel--medalhas .cartao-gamificacao__icone-svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.cartao-nivel--medalhas .cartao-nivel__cabecalho h2 {
+  font-size: var(--texto-lg);
+}
+
+.cartao-nivel--medalhas .cartao-nivel__falta {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto);
 }
 
 .barra-progresso {
@@ -1403,14 +1700,18 @@ h2 {
 }
 
 .celebracao {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--esp-3);
   padding: var(--esp-5) var(--esp-4);
+  overflow: hidden;
   border: 1px solid var(--cor-borda);
   border-top: 4px solid var(--cor-acento);
   border-radius: var(--raio-lg);
-  background: var(--cor-superficie);
+  background:
+    radial-gradient(120% 85% at 100% 0%, rgba(240, 180, 41, 0.2) 0%, transparent 58%),
+    var(--cor-superficie);
   box-shadow: var(--sombra-card);
   animation: celebracao-surgir 360ms var(--curva-suave) backwards;
 }
@@ -1421,11 +1722,46 @@ h2 {
   border-top-color: var(--cor-celebracao);
 }
 
+.celebracao__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
 .celebracao__rotulo {
   margin: 0;
   font-size: var(--texto-sm);
   font-weight: 700;
   color: var(--cor-texto-suave);
+}
+
+.celebracao__emblema {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--cor-celebracao);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-celebracao-clara);
+  color: var(--cor-acento-escuro);
+  box-shadow:
+    inset 0 0 0 3px var(--cor-superficie),
+    0 10px 18px -12px var(--cor-sombra-celebracao);
+  animation: emblema-pop 460ms var(--curva-suave) 40ms backwards;
+}
+
+.celebracao--leve .celebracao__emblema {
+  border-color: var(--cor-superficie-acento-forte);
+  background: var(--cor-superficie-acento);
+  box-shadow: inset 0 0 0 3px var(--cor-superficie);
+}
+
+.celebracao__emblema-icone {
+  width: 1.375rem;
+  height: 1.375rem;
 }
 
 .celebracao__titulo {
@@ -1477,6 +1813,9 @@ h2 {
 }
 
 .celebracao__medalha {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
   padding: var(--esp-3);
   border-left: 4px solid var(--cor-celebracao);
   border-radius: var(--raio-sm);
@@ -1489,7 +1828,16 @@ h2 {
   transform-origin: left center;
 }
 
+.celebracao__medalha-icone {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--cor-acento-escuro);
+}
+
 .celebracao__nivel {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
   margin: 0;
   padding: var(--esp-3);
   border-radius: var(--raio-sm);
@@ -1498,6 +1846,21 @@ h2 {
   font-size: var(--texto-md);
   font-weight: 800;
   line-height: 1.35;
+}
+
+.celebracao__nivel-icone {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* Confete e moedas da celebração: canvas fixo sobre a tela, sem bloquear nada. */
+.festa-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
 }
 
 .celebracao .botao-principal {
@@ -1770,6 +2133,30 @@ h2 {
   }
 }
 
+@keyframes anel-preencher {
+  from {
+    stroke-dashoffset: var(--anel-circunferencia);
+  }
+  to {
+    stroke-dashoffset: var(--anel-deslocamento);
+  }
+}
+
+@keyframes emblema-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72) rotate(-8deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06) rotate(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
 @keyframes medalha-pop {
   from {
     opacity: 0;
@@ -1782,6 +2169,28 @@ h2 {
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
+  }
+}
+
+.tela-medalhas .cartao-nivel--medalhas {
+  animation: subir-suave 360ms var(--curva-suave) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festa-canvas {
+    display: none;
+  }
+
+  .tela-progresso > *,
+  .tela-medalhas .cartao-nivel--medalhas,
+  .medalha-item,
+  .valor-guardado,
+  .celebracao,
+  .celebracao__destaque,
+  .celebracao__emblema,
+  .celebracao__medalha,
+  .anel-progresso__valor {
+    animation: none !important;
   }
 }
 
@@ -1801,6 +2210,10 @@ h2 {
 @media (min-width: 420px) {
   .shell {
     padding: var(--esp-6) var(--esp-5) var(--esp-7);
+  }
+
+  .cartao-gamificacao {
+    padding: var(--esp-3);
   }
 
   .grade-valores {

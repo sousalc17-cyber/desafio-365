@@ -16,9 +16,18 @@
    * acento escuro #a83a17 / superfície #fffdf8 = 6,29:1
    * acento escuro #a83a17 / acento suave #fbe6d9 = 5,31:1
    * texto #232d28 / celebração #f0b429 = 7,62:1
+   * texto #232d28 / celebração clara #fbf0cf = 12,50:1
+   * texto suave #5d665f / celebração clara #fbf0cf = 5,23:1
+   * acento escuro #a83a17 / celebração clara #fbf0cf = 5,63:1
+   * acento escuro #a83a17 / trilho #f0eadf = 5,34:1 (gráfico)
+   * acento #ee6c2f / superfície #fffdf8 = 3,03:1 (gráfico)
+   * texto #232d28 / acento suave #fbe6d9 = 11,79:1
+   * texto suave #5d665f / superfície suave #f0eadf = 4,97:1 (medalha bloqueada)
+   * texto suave #5d665f / ouro suave #fcefd3 = 5,22:1 (topo do selo desbloqueado)
    * erro #7c2f24 / erro fundo #fbe9e4 = 7,81:1
    * branco #fffdf8 / erro #7c2f24 = 9,02:1
-   * borda forte #877f72 / superfície suave #f0eadf = 3,30:1
+   * borda forte #877f72 / superfície #fffdf8 = 3,89:1 (gráfico)
+   * borda forte #877f72 / superfície suave #f0eadf = 3,30:1 (gráfico)
    */
 
   /* 60% — fundo e superfícies */
@@ -40,6 +49,7 @@
 
   /* Semânticas pontuais */
   --cor-celebracao: #f0b429;
+  --cor-celebracao-clara: #fbf0cf;
   --cor-erro: #7c2f24;
   --cor-erro-escuro: #5f2119;
   --cor-erro-fundo: #fbe9e4;
@@ -50,6 +60,7 @@
   --cor-sombra: rgba(35, 45, 40, 0.12);
   --cor-sombra-forte: rgba(35, 45, 40, 0.24);
   --cor-sombra-acento: rgba(238, 108, 47, 0.34);
+  --cor-sombra-celebracao: rgba(240, 180, 41, 0.42);
   --cor-veu: rgba(35, 45, 40, 0.55);
   --cor-brilho: rgba(255, 253, 248, 0.28);
 

@@ -65,8 +65,19 @@ import { aplicarSincronizacao, montarResumo } from './resumoProgresso';
 import type { ResumoMedalha, ResumoProgresso } from './resumoProgresso';
 import { montarMenuLateral } from './menuLateral';
 import type { IdTelaApp, ItemMenu, PerfilExibicao } from './menuLateral';
+import { ICONES_LUCIDE } from './iconesLucide';
+import type { NomeIcone } from './iconesLucide';
+import {
+  calcularAnelProgresso,
+  calcularPercentualConquista,
+  calcularProgressoNivelVisual,
+  formatarDias,
+} from './gamificacaoVisual';
+import { animarNumero, dispararFestaVisual } from './animacaoVisual';
 
 type Atributos = Readonly<Record<string, string | boolean | undefined>>;
+
+const NAMESPACE_SVG = 'http://www.w3.org/2000/svg';
 
 function criar<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -148,6 +159,73 @@ function criarBarraProgresso(percentual: number, rotulo: string): HTMLElement {
   return barra;
 }
 
+function criarBarraXp(
+  percentual: number,
+  rotulo: string,
+  valorTexto: string,
+  classe = 'barra-xp',
+): HTMLElement {
+  const limitado = Math.max(0, Math.min(100, Math.round(percentual)));
+  const barra = criar('div', {
+    class: classe,
+    role: 'progressbar',
+    'aria-label': rotulo,
+    'aria-valuemin': '0',
+    'aria-valuemax': '100',
+    'aria-valuenow': String(limitado),
+    'aria-valuetext': valorTexto,
+  });
+  const preenchimento = criar('span', { class: 'barra-xp__preenchimento' });
+  preenchimento.style.width = `${limitado}%`;
+  barra.append(preenchimento);
+  return barra;
+}
+
+const CENTRO_ANEL_PROGRESSO = 56;
+const RAIO_ANEL_PROGRESSO = 48;
+
+function criarAnelProgresso(percentual: number): HTMLElement {
+  const medidas = calcularAnelProgresso(percentual, RAIO_ANEL_PROGRESSO);
+  const svg = document.createElementNS(NAMESPACE_SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 112 112');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('class', 'anel-progresso__desenho');
+
+  const trilho = document.createElementNS(NAMESPACE_SVG, 'circle');
+  trilho.setAttribute('class', 'anel-progresso__trilho');
+  trilho.setAttribute('cx', String(CENTRO_ANEL_PROGRESSO));
+  trilho.setAttribute('cy', String(CENTRO_ANEL_PROGRESSO));
+  trilho.setAttribute('r', String(RAIO_ANEL_PROGRESSO));
+
+  const valor = document.createElementNS(NAMESPACE_SVG, 'circle');
+  valor.setAttribute(
+    'class',
+    `anel-progresso__valor${medidas.percentual === 0 ? ' anel-progresso__valor--vazio' : ''}`,
+  );
+  valor.setAttribute('cx', String(CENTRO_ANEL_PROGRESSO));
+  valor.setAttribute('cy', String(CENTRO_ANEL_PROGRESSO));
+  valor.setAttribute('r', String(RAIO_ANEL_PROGRESSO));
+  valor.style.setProperty('--anel-circunferencia', String(medidas.circunferencia));
+  valor.style.setProperty('--anel-deslocamento', String(medidas.deslocamento));
+
+  svg.append(trilho, valor);
+  return criar(
+    'div',
+    {
+      class: 'anel-progresso',
+      role: 'img',
+      'aria-label': `Progresso da grade: ${formatarPercentual(medidas.percentual)}`,
+    },
+    [
+      svg,
+      criar('span', { class: 'anel-progresso__centro', 'aria-hidden': 'true' }, [
+        criarIcone('calendario', 'icone anel-progresso__icone'),
+      ]),
+    ],
+  );
+}
+
 function montarCartaoProgresso(resumo: ResumoProgresso, aoDepositar: () => void): HTMLElement {
   const botaoDepositar = criar(
     'button',
@@ -155,38 +233,141 @@ function montarCartaoProgresso(resumo: ResumoProgresso, aoDepositar: () => void)
     ['Depositar hoje'],
   );
   botaoDepositar.addEventListener('click', aoDepositar);
+  const valorGuardado = criar('p', { class: 'valor-guardado' }, [
+    formatarReais(resumo.guardado),
+  ]);
+  animarNumero(valorGuardado, resumo.guardado);
   return criar('section', { class: 'cartao-progresso', 'aria-labelledby': 'titulo-guardado' }, [
-    criar('h2', { class: 'rotulo', id: 'titulo-guardado' }, ['Guardado até agora']),
-    criar('p', { class: 'valor-guardado' }, [formatarReais(resumo.guardado)]),
-    criar('p', { class: 'contagem-valores' }, [
-      `${resumo.quantidadeRiscada} de ${resumo.quantidadeTotal} valores`,
-    ]),
-    criarBarraProgresso(resumo.percentual, 'Progresso da grade'),
-    criar('p', { class: 'percentual-grade' }, [
-      `${formatarPercentual(resumo.percentual)} da grade`,
+    criar('div', { class: 'cartao-progresso__topo' }, [
+      criar('div', { class: 'cartao-progresso__saldo' }, [
+        criar('h2', { class: 'rotulo rotulo--com-icone', id: 'titulo-guardado' }, [
+          criarIcone('moeda', 'icone rotulo__icone'),
+          'Guardado até agora',
+        ]),
+        valorGuardado,
+        criar('p', { class: 'contagem-valores' }, [
+          `${resumo.quantidadeRiscada} de ${resumo.quantidadeTotal} valores`,
+        ]),
+      ]),
+      criar('div', { class: 'cartao-progresso__anel' }, [
+        criarAnelProgresso(resumo.percentual),
+        criar('p', { class: 'percentual-grade' }, [
+          `${formatarPercentual(resumo.percentual)} da grade`,
+        ]),
+      ]),
     ]),
     botaoDepositar,
   ]);
 }
 
-function montarCartaoNivel(resumo: ResumoProgresso): HTMLElement {
-  const nivel = resumo.nivel;
+function montarCartaoSequencia(resumo: ResumoProgresso): HTMLElement {
+  const sequencia = resumo.sequencia;
   const conteudo: Array<Node | string> = [
-    criar('h2', { id: 'titulo-nivel' }, [`Nível ${nivel.nivel}`]),
+    criar('div', { class: 'cartao-gamificacao__cabecalho' }, [
+      criar('span', { class: 'cartao-gamificacao__icone cartao-gamificacao__icone--chama' }, [
+        criarIcone('chama', 'icone cartao-gamificacao__icone-svg icone--chama'),
+      ]),
+      criar('h2', { id: 'titulo-sequencia' }, ['Sua sequência']),
+    ]),
   ];
-  if (nivel.proximoNivel === null || nivel.valoresParaProximoNivel === null) {
-    conteudo.push(criar('p', { class: 'motivo-sugestao' }, ['Nível máximo alcançado.']));
-  } else {
-    const valores = nivel.valoresParaProximoNivel;
+  if (sequencia === null) {
     conteudo.push(
-      criar('p', { class: 'motivo-sugestao' }, [
-        `${valores === 1 ? 'Falta' : 'Faltam'} ${valores} ${pluralizar(valores, 'valor', 'valores')} para o nível ${nivel.proximoNivel}.`,
+      criar('p', { class: 'motivo-sugestao cartao-gamificacao__texto' }, [
+        'Não conseguimos calcular sua sequência agora. Tente de novo em outro momento.',
+      ]),
+    );
+  } else {
+    conteudo.push(
+      criar('p', { class: 'cartao-sequencia__valor' }, [
+        criar('strong', {}, [String(sequencia.sequenciaAtual)]),
+        criar('span', {}, [
+          pluralizar(sequencia.sequenciaAtual, 'dia seguido', 'dias seguidos'),
+        ]),
+      ]),
+      criar('p', { class: 'cartao-sequencia__detalhe' }, [
+        criar('span', {}, [`recorde de ${formatarDias(sequencia.recorde)}`]),
+        criar('span', {}, [
+          `${sequencia.congelamentosDisponiveis} ${pluralizar(
+            sequencia.congelamentosDisponiveis,
+            'congelamento',
+            'congelamentos',
+          )}`,
+        ]),
       ]),
     );
   }
   return criar(
     'section',
-    { class: 'card cartao-nivel', 'aria-labelledby': 'titulo-nivel' },
+    {
+      class: 'card cartao-sequencia cartao-gamificacao',
+      'aria-labelledby': 'titulo-sequencia',
+    },
+    conteudo,
+  );
+}
+
+function criarTrilhaNiveis(nivelAtual: number, nivelMaximo: number): HTMLElement {
+  const marcos: HTMLElement[] = [];
+  for (let numero = 1; numero <= nivelMaximo; numero += 1) {
+    const classes = ['trilha-niveis__marco'];
+    if (numero < nivelAtual) {
+      classes.push('trilha-niveis__marco--alcancado');
+    } else if (numero === nivelAtual) {
+      classes.push('trilha-niveis__marco--atual');
+    }
+    marcos.push(criar('span', { class: classes.join(' ') }, [String(numero)]));
+  }
+  return criar(
+    'div',
+    {
+      class: 'trilha-niveis',
+      role: 'img',
+      'aria-label': `Nível ${nivelAtual} de ${nivelMaximo}`,
+    },
+    marcos,
+  );
+}
+
+function montarCartaoNivel(
+  resumo: ResumoProgresso,
+  opcoes: { readonly comTrilha?: boolean } = {},
+): HTMLElement {
+  const nivel = resumo.nivel;
+  const visual = calcularProgressoNivelVisual(nivel);
+  const faltaTexto =
+    nivel.proximoNivel === null || nivel.valoresParaProximoNivel === null
+      ? 'Nível máximo alcançado.'
+      : `${nivel.valoresParaProximoNivel === 1 ? 'Falta' : 'Faltam'} ${
+          nivel.valoresParaProximoNivel
+        } ${pluralizar(nivel.valoresParaProximoNivel, 'valor', 'valores')} para o nível ${
+          nivel.proximoNivel
+        }.`;
+  const xpTexto = visual.maximo
+    ? 'Nível máximo alcançado.'
+    : `${visual.xpPercentual}% do caminho até o nível ${visual.proximoNivel}.`;
+  const conteudo: Array<Node | string> = [
+    criar('div', { class: 'cartao-nivel__cabecalho' }, [
+      criar('span', { class: 'cartao-nivel__icone' }, [
+        criarIcone('alvo', 'icone cartao-gamificacao__icone-svg'),
+      ]),
+      criar('h2', { id: 'titulo-nivel' }, [`Nível ${nivel.nivel}`]),
+    ]),
+  ];
+  if (opcoes.comTrilha === true) {
+    conteudo.push(criarTrilhaNiveis(visual.nivel, visual.nivelMaximo));
+  }
+  conteudo.push(
+    criarBarraXp(visual.xpPercentual, `XP do nível ${visual.nivel}`, xpTexto),
+    criar('p', { class: 'motivo-sugestao cartao-nivel__falta' }, [faltaTexto]),
+  );
+  return criar(
+    'section',
+    {
+      class: `card cartao-gamificacao cartao-nivel ${
+        opcoes.comTrilha === true ? 'cartao-nivel--medalhas' : 'cartao-nivel--inicio'
+      }`,
+      'aria-labelledby': 'titulo-nivel',
+    },
     conteudo,
   );
 }
@@ -313,46 +494,7 @@ function criarControlesImportacaoBackup(
   return { botaoImportar, inputArquivo, confirmacao };
 }
 
-type NomeIcone =
-  | IdTelaApp
-  | 'seta'
-  | 'menu'
-  | 'fechar';
-
-const CAMINHOS_ICONE: Readonly<Record<NomeIcone, readonly string[]>> = Object.freeze({
-  inicio: Object.freeze([
-    'M3.5 10.5 12 3.5l8.5 7',
-    'M5.5 9.5V20h13V9.5',
-    'M9.75 20v-5.5h4.5V20',
-  ]),
-  grade: Object.freeze([
-    'M4 4h6v6H4z',
-    'M14 4h6v6h-6z',
-    'M4 14h6v6H4z',
-    'M14 14h6v6h-6z',
-  ]),
-  medalhas: Object.freeze([
-    'M12 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z',
-    'M8.7 14 7 20.5l5-2.5 5 2.5-1.7-6.5',
-  ]),
-  compartilhar: Object.freeze([
-    'M12 15V3.5',
-    'M7.5 8 12 3.5 16.5 8',
-    'M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5',
-  ]),
-  backup: Object.freeze([
-    'M3.5 5h17v4.5h-17z',
-    'M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9.5',
-    'M10 13.5h4',
-  ]),
-  seta: Object.freeze(['m9.5 5.5 6.5 6.5-6.5 6.5']),
-  menu: Object.freeze(['M4 7h16M4 12h16M4 17h16']),
-  fechar: Object.freeze(['M6 6l12 12M18 6 6 18']),
-});
-
-const NAMESPACE_SVG = 'http://www.w3.org/2000/svg';
-
-function criarIcone(nome: NomeIcone): SVGSVGElement {
+function criarIcone(nome: NomeIcone, classe = 'icone'): SVGSVGElement {
   const svg = document.createElementNS(NAMESPACE_SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
@@ -362,11 +504,13 @@ function criarIcone(nome: NomeIcone): SVGSVGElement {
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
-  svg.setAttribute('class', 'icone');
-  for (const caminho of CAMINHOS_ICONE[nome]) {
-    const path = document.createElementNS(NAMESPACE_SVG, 'path');
-    path.setAttribute('d', caminho);
-    svg.append(path);
+  svg.setAttribute('class', classe);
+  for (const elemento of ICONES_LUCIDE[nome]) {
+    const no = document.createElementNS(NAMESPACE_SVG, elemento.tag);
+    for (const [atributo, valor] of Object.entries(elemento.atributos)) {
+      no.setAttribute(atributo, valor);
+    }
+    svg.append(no);
   }
   return svg;
 }
@@ -711,7 +855,10 @@ function montarConteudoInicio(
   }
   conteudo.push(
     montarCartaoProgresso(resumo, aoDepositar),
-    montarCartaoNivel(resumo),
+    criar('div', { class: 'dupla-gamificacao' }, [
+      montarCartaoSequencia(resumo),
+      montarCartaoNivel(resumo),
+    ]),
     criar('p', { class: 'aviso-dinheiro' }, [
       'Este aplicativo não é banco, não guarda seu dinheiro e não faz pagamentos. Ele apenas organiza o seu desafio; o depósito você faz na sua conta ou cofrinho.',
     ]),
@@ -721,18 +868,49 @@ function montarConteudoInicio(
 
 function montarItemMedalha(medalha: ResumoMedalha): HTMLElement {
   const desbloqueada = medalha.situacao === 'desbloqueada';
-  const detalhes: HTMLElement[] = [
+  const badge: HTMLElement[] = [
+    criar('span', { class: 'medalha-item__badge' }, [
+      criarIcone(
+        desbloqueada ? 'trofeu' : 'cadeado',
+        'icone medalha-item__badge-icone',
+      ),
+    ]),
+  ];
+  if (desbloqueada) {
+    badge.push(
+      criar('span', { class: 'medalha-item__selo' }, [
+        criarIcone('check', 'icone medalha-item__selo-icone'),
+      ]),
+    );
+  }
+
+  const corpo: HTMLElement[] = [
     criar('h2', { class: 'medalha-item__nome' }, [medalha.nome]),
     criar('p', { class: 'medalha-item__descricao' }, [medalha.descricao]),
   ];
+
+  const rodape: HTMLElement[] = [];
   if (desbloqueada) {
-    detalhes.push(criar('p', { class: 'medalha-item__situacao' }, ['Desbloqueada.']));
+    rodape.push(
+      criar('p', { class: 'medalha-item__situacao' }, [
+        criarIcone('check', 'icone medalha-item__situacao-icone'),
+        criar('span', {}, ['Desbloqueada.']),
+      ]),
+    );
   } else {
-    detalhes.push(
-      criar('p', { class: 'medalha-item__progresso' }, [formatarProgressoConquista(medalha)]),
-      criar('p', { class: 'dica' }, [fraseFaltaConquista(medalha)]),
+    const progressoTexto = formatarProgressoConquista(medalha);
+    rodape.push(
+      criar('p', { class: 'medalha-item__progresso' }, [progressoTexto]),
+      criarBarraXp(
+        calcularPercentualConquista(medalha.progressoAtual, medalha.meta),
+        `Progresso da medalha ${medalha.nome}`,
+        progressoTexto,
+        'barra-xp barra-xp--medalha',
+      ),
+      criar('p', { class: 'dica medalha-item__falta' }, [fraseFaltaConquista(medalha)]),
     );
   }
+
   return criar(
     'li',
     {
@@ -741,10 +919,9 @@ function montarItemMedalha(medalha: ResumoMedalha): HTMLElement {
       }`,
     },
     [
-      criar('span', { class: 'medalha-item__icone', 'aria-hidden': 'true' }, [
-        criarIcone('medalhas'),
-      ]),
-      criar('div', { class: 'medalha-item__corpo' }, detalhes),
+      criar('div', { class: 'medalha-item__topo' }, badge),
+      criar('div', { class: 'medalha-item__corpo' }, corpo),
+      criar('div', { class: 'medalha-item__rodape' }, rodape),
     ],
   );
 }
@@ -777,6 +954,7 @@ function montarConteudoMedalhas(
     );
   }
   conteudo.push(
+    montarCartaoNivel(resumo, { comTrilha: true }),
     criar(
       'ul',
       { class: 'lista-medalhas', 'aria-label': 'Medalhas do desafio' },
@@ -1050,8 +1228,19 @@ function montarCelebracaoDeposito(
   celebracao: CelebracaoDeposito,
   aoConcluir: () => void,
 ): HTMLElement {
+  const iconeEmblema =
+    celebracao.medalhas.length > 0
+      ? 'trofeu'
+      : celebracao.nivel !== null
+        ? 'tendencia'
+        : 'mao-moeda';
   const conteudo: Array<Node | string> = [
-    criar('p', { class: 'celebracao__rotulo' }, ['Depósito de hoje']),
+    criar('div', { class: 'celebracao__topo' }, [
+      criar('p', { class: 'celebracao__rotulo' }, ['Depósito de hoje']),
+      criar('span', { class: 'celebracao__emblema' }, [
+        criarIcone(iconeEmblema, 'icone celebracao__emblema-icone'),
+      ]),
+    ]),
     criar('h2', {
       class: 'celebracao__titulo',
       id: 'titulo-celebracao',
@@ -1067,14 +1256,20 @@ function montarCelebracaoDeposito(
     });
     for (const medalha of celebracao.medalhas) {
       lista.append(
-        criar('li', { class: 'celebracao__medalha' }, [medalha.mensagem]),
+        criar('li', { class: 'celebracao__medalha' }, [
+          criarIcone('trofeu', 'icone celebracao__medalha-icone'),
+          criar('span', {}, [medalha.mensagem]),
+        ]),
       );
     }
     conteudo.push(lista);
   }
   if (celebracao.nivel !== null) {
     conteudo.push(
-      criar('p', { class: 'celebracao__nivel' }, [celebracao.nivel.mensagem]),
+      criar('p', { class: 'celebracao__nivel' }, [
+        criarIcone('tendencia', 'icone celebracao__nivel-icone'),
+        criar('span', {}, [celebracao.nivel.mensagem]),
+      ]),
     );
   }
   if (celebracao.avisoCongelamento !== null) {
@@ -1461,7 +1656,10 @@ export function iniciarApp(
     estado: EstadoPersistido,
     mensagemRetorno: string | null = null,
   ): void => {
+    const medalhasAntes = estado.gamificacao.idsConquistasDesbloqueadas.length;
     const aplicacao = aplicarSincronizacao(armazenamento, estado, hojeCivil(agora()));
+    const medalhasNovas =
+      aplicacao.estado.gamificacao.idsConquistasDesbloqueadas.length > medalhasAntes;
     const avisoGravacao =
       aplicacao.gravacao !== null && !aplicacao.gravacao.ok
         ? aplicacao.gravacao.mensagem
@@ -1482,9 +1680,21 @@ export function iniciarApp(
       aoNavegar: navegar,
       conteudo,
     });
-    montarTela([shell.elemento], shell.encerrar);
+    let cancelarFesta: (() => void) | null = null;
+    const encerrarTela = (): void => {
+      cancelarFesta?.();
+      cancelarFesta = null;
+      shell.encerrar();
+    };
+    montarTela([shell.elemento], encerrarTela);
     focarTitulo(conteudo);
     window.scrollTo(0, 0);
+    if (medalhasNovas) {
+      cancelarFesta = dispararFestaVisual(
+        conteudo.querySelector<HTMLElement>('.cartao-progresso'),
+        'medalha',
+      );
+    }
   };
 
   const mostrarGrade = (estadoInicial: EstadoPersistido): void => {
@@ -1832,7 +2042,13 @@ export function iniciarApp(
       aoNavegar: navegar,
       conteudo: main,
     });
-    montarTela([shell.elemento], shell.encerrar);
+    let cancelarFesta: (() => void) | null = null;
+    const encerrarTela = (): void => {
+      cancelarFesta?.();
+      cancelarFesta = null;
+      shell.encerrar();
+    };
+    montarTela([shell.elemento], encerrarTela);
     window.scrollTo(0, 0);
 
     const focar = (foco: FocoDeposito | null): void => {
@@ -1861,15 +2077,22 @@ export function iniciarApp(
 
       if (cena.celebracao !== null) {
         const celebracao = cena.celebracao;
-        corpo.replaceChildren(
-          montarCelebracaoDeposito(celebracao, () => {
-            mostrarInicio(cena.estado);
-          }),
-        );
+        cancelarFesta?.();
+        cancelarFesta = null;
+        const cartaoCelebracao = montarCelebracaoDeposito(celebracao, () => {
+          mostrarInicio(cena.estado);
+        });
+        corpo.replaceChildren(cartaoCelebracao);
         focar({ tipo: 'celebracao' });
+        cancelarFesta = dispararFestaVisual(
+          cartaoCelebracao,
+          celebracao.medalhas.length > 0 ? 'medalha' : 'leve',
+        );
         return;
       }
 
+      cancelarFesta?.();
+      cancelarFesta = null;
       const partes: HTMLElement[] = [
         montarCartaoEscolhaDeposito(cena, resumo, {
           aoEscolherSinal: (sinal) => {

@@ -416,93 +416,188 @@ body.menu-aberto {
   padding-inline: 1.25rem;
 }
 
-/* Medalhas */
+/* Medalhas — quadro de selos (issue #18): 2 colunas no celular, 3 no tablet. */
 
 .lista-medalhas {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--esp-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  align-items: stretch;
 }
 
 .medalha-item {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: var(--esp-3);
   min-width: 0;
-  padding: var(--esp-4);
+  padding: var(--esp-3);
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-lg);
   background: var(--cor-superficie);
+  text-align: center;
 }
 
 .medalha-item--desbloqueada {
-  border-left: 4px solid var(--cor-acento);
+  border-color: var(--cor-superficie-acento-forte);
+  background:
+    radial-gradient(85% 55% at 50% 0%, rgba(240, 180, 41, 0.18) 0%, transparent 72%),
+    var(--cor-superficie);
+  box-shadow: 0 12px 22px -20px var(--cor-sombra-acento);
 }
 
 .medalha-item--futura {
   background: var(--cor-superficie-suave);
 }
 
-.medalha-item__icone {
+.medalha-item__topo {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-top: var(--esp-1);
+}
+
+.medalha-item__badge {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--cor-borda);
+  width: 58px;
+  height: 58px;
+  border: 2px dashed var(--cor-borda-forte);
   border-radius: var(--raio-pilula);
   background: var(--cor-superficie);
   color: var(--cor-texto-suave);
 }
 
-.medalha-item--desbloqueada .medalha-item__icone {
+.medalha-item--desbloqueada .medalha-item__badge {
+  border-style: solid;
   border-color: var(--cor-acento-escuro);
-  background: var(--cor-superficie-acento);
+  background: radial-gradient(
+    circle at 35% 28%,
+    var(--cor-celebracao-clara) 0%,
+    var(--cor-superficie-acento) 78%
+  );
   color: var(--cor-acento-escuro);
+  box-shadow:
+    inset 0 0 0 3px var(--cor-superficie),
+    0 8px 14px -10px var(--cor-sombra-acento);
+}
+
+.medalha-item__badge-icone {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.medalha-item__selo {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--cor-superficie);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-celebracao);
+  color: var(--cor-texto);
+}
+
+.medalha-item__selo-icone {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke-width: 3;
 }
 
 .medalha-item__corpo {
   display: flex;
   flex-direction: column;
-  gap: var(--esp-1);
+  gap: 4px;
   min-width: 0;
 }
 
 .medalha-item__nome {
   margin: 0;
   font-family: var(--fonte-titulo);
-  font-size: var(--texto-md);
+  font-size: 0.9375rem;
   font-weight: 800;
   line-height: 1.25;
   color: var(--cor-texto);
+  text-wrap: balance;
 }
 
 .medalha-item__descricao {
   margin: 0;
-  font-size: var(--texto-sm);
-  line-height: 1.45;
+  font-size: 0.8125rem;
+  line-height: 1.4;
   color: var(--cor-texto-suave);
+  text-wrap: pretty;
+}
+
+.medalha-item__rodape {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin-top: auto;
+  padding-top: var(--esp-2);
+  border-top: 1px solid var(--cor-borda);
 }
 
 .medalha-item__progresso {
   margin: 0;
-  font-size: var(--texto-sm);
+  font-size: var(--texto-xs);
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--cor-texto);
   font-variant-numeric: tabular-nums;
 }
 
 .medalha-item__situacao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   margin: 0;
-  font-size: var(--texto-sm);
-  font-weight: 700;
-  line-height: 1.4;
+  font-size: var(--texto-xs);
+  font-weight: 800;
+  line-height: 1.35;
   color: var(--cor-acento-escuro);
+}
+
+.medalha-item__situacao-icone {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.4;
+}
+
+.medalha-item__falta {
+  margin: 0;
+  font-size: var(--texto-xs);
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+  text-wrap: pretty;
+}
+
+.barra-xp--medalha {
+  height: 6px;
+  margin-top: 0;
+  border-color: var(--cor-borda-forte);
+  background: var(--cor-superficie);
+}
+
+.medalha-item--desbloqueada .barra-xp__preenchimento {
+  background-image: linear-gradient(90deg, var(--cor-acento-escuro), var(--cor-celebracao));
+}
+
+@media (max-width: 329px) {
+  .lista-medalhas {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Hover só onde existe ponteiro de verdade. */
@@ -528,10 +623,8 @@ body.menu-aberto {
   }
 
   .lista-medalhas {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--esp-4);
-    align-items: stretch;
   }
 }
 
