@@ -127,6 +127,21 @@
     inset 0 -1px 0 rgba(35, 45, 40, 0.08);
   --vidro-sombra: 0 8px 18px -12px rgba(35, 45, 40, 0.38);
   --vidro-desfoque: blur(14px) saturate(140%);
+
+  /*
+   * Início no padrão da issue #19: laranja vivo, mas escuro o bastante para
+   * texto branco AA. Contraste de #fffdf8 sobre o gradiente:
+   * #bd4a10 = 4,98:1; #9c360c = 7,01:1.
+   * CTA "Guardar hoje" em liquid glass: fundo laranja translúcido + desfoque.
+   * #fffdf8 sobre o vidro composto (superfície ou fundo) = 5,07 a 5,14:1;
+   * no estado ativo = 7,53:1 ou mais; fallback opaco #a83a0c = 6,31:1.
+   */
+  --cor-saldo-inicio: #bd4a10;
+  --cor-saldo-fim: #9c360c;
+  --vidro-guardar: rgba(168, 62, 12, 0.9);
+  --vidro-guardar-ativo: rgba(139, 44, 9, 0.95);
+  --vidro-guardar-opaco: #a83a0c;
+  --vidro-guardar-desfoque: blur(16px) saturate(150%);
 }
 
 /* Sem desfoque de fundo ou com transparência reduzida, o vidro vira cor sólida. */
@@ -140,6 +155,9 @@
     --vidro-perigo: var(--cor-erro);
     --vidro-perigo-ativa: var(--cor-erro-escuro);
     --vidro-desfoque: none;
+    --vidro-guardar: var(--vidro-guardar-opaco);
+    --vidro-guardar-ativo: #892b08;
+    --vidro-guardar-desfoque: none;
   }
 }
 
@@ -153,5 +171,8 @@
     --vidro-perigo: var(--cor-erro);
     --vidro-perigo-ativa: var(--cor-erro-escuro);
     --vidro-desfoque: none;
+    --vidro-guardar: var(--vidro-guardar-opaco);
+    --vidro-guardar-ativo: #892b08;
+    --vidro-guardar-desfoque: none;
   }
 }

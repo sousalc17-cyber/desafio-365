@@ -2,7 +2,7 @@ import { hojeCivil } from '../domain/dates';
 import type { UnidadeProgresso } from '../domain/achievements';
 import { MODOS } from '../domain/grid';
 import { formatarReais } from '../domain/money';
-import type { ModoDesafio } from '../domain/types';
+import type { DataCivil, ModoDesafio } from '../domain/types';
 import {
   MENSAGEM_ARMAZENAMENTO_INDISPONIVEL,
   carregarEstado,
@@ -63,12 +63,19 @@ import {
 import type { AcaoCenaGrade, CenaGrade, FiltroGrade, FolhaValor } from './gradeValores';
 import { aplicarSincronizacao, montarResumo } from './resumoProgresso';
 import type { ResumoMedalha, ResumoProgresso } from './resumoProgresso';
+import {
+  faixaValoresInicio,
+  legendaPreviaValores,
+  montarDestaqueMedalha,
+  montarPreviaValores,
+  percentualPorValores,
+  periodoDesafioInicio,
+} from './inicioVisual';
 import { montarMenuLateral } from './menuLateral';
 import type { IdTelaApp, ItemMenu, PerfilExibicao } from './menuLateral';
 import { ICONES_LUCIDE } from './iconesLucide';
 import type { NomeIcone } from './iconesLucide';
 import {
-  calcularAnelProgresso,
   calcularPercentualConquista,
   calcularProgressoNivelVisual,
   formatarDias,
@@ -181,129 +188,227 @@ function criarBarraXp(
   return barra;
 }
 
-const CENTRO_ANEL_PROGRESSO = 56;
-const RAIO_ANEL_PROGRESSO = 48;
-
-function criarAnelProgresso(percentual: number): HTMLElement {
-  const medidas = calcularAnelProgresso(percentual, RAIO_ANEL_PROGRESSO);
-  const svg = document.createElementNS(NAMESPACE_SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 112 112');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  svg.setAttribute('class', 'anel-progresso__desenho');
-
-  const trilho = document.createElementNS(NAMESPACE_SVG, 'circle');
-  trilho.setAttribute('class', 'anel-progresso__trilho');
-  trilho.setAttribute('cx', String(CENTRO_ANEL_PROGRESSO));
-  trilho.setAttribute('cy', String(CENTRO_ANEL_PROGRESSO));
-  trilho.setAttribute('r', String(RAIO_ANEL_PROGRESSO));
-
-  const valor = document.createElementNS(NAMESPACE_SVG, 'circle');
-  valor.setAttribute(
-    'class',
-    `anel-progresso__valor${medidas.percentual === 0 ? ' anel-progresso__valor--vazio' : ''}`,
-  );
-  valor.setAttribute('cx', String(CENTRO_ANEL_PROGRESSO));
-  valor.setAttribute('cy', String(CENTRO_ANEL_PROGRESSO));
-  valor.setAttribute('r', String(RAIO_ANEL_PROGRESSO));
-  valor.style.setProperty('--anel-circunferencia', String(medidas.circunferencia));
-  valor.style.setProperty('--anel-deslocamento', String(medidas.deslocamento));
-
-  svg.append(trilho, valor);
-  return criar(
-    'div',
-    {
-      class: 'anel-progresso',
-      role: 'img',
-      'aria-label': `Progresso da grade: ${formatarPercentual(medidas.percentual)}`,
-    },
-    [
-      svg,
-      criar('span', { class: 'anel-progresso__centro', 'aria-hidden': 'true' }, [
-        criarIcone('calendario', 'icone anel-progresso__icone'),
-      ]),
-    ],
-  );
+function criarBarraProgressoInicio(percentual: number, valorTexto: string): HTMLElement {
+  const limitado = Math.max(0, Math.min(100, percentual));
+  const barra = criar('div', {
+    class: 'barra-progresso-inicio',
+    role: 'progressbar',
+    'aria-label': 'Progresso do desafio',
+    'aria-valuemin': '0',
+    'aria-valuemax': '100',
+    'aria-valuenow': String(limitado),
+    'aria-valuetext': valorTexto,
+  });
+  const preenchimento = criar('span', { class: 'barra-progresso-inicio__preenchimento' });
+  preenchimento.style.width = `${limitado}%`;
+  const marcador = criar('span', {
+    class: 'barra-progresso-inicio__marcador',
+    'aria-hidden': 'true',
+  });
+  marcador.style.setProperty('--progresso', `${limitado}%`);
+  barra.append(preenchimento, marcador);
+  return barra;
 }
 
-function montarCartaoProgresso(resumo: ResumoProgresso, aoDepositar: () => void): HTMLElement {
-  const botaoDepositar = criar(
-    'button',
-    { type: 'button', class: 'botao-principal botao-pilula' },
-    ['Depositar hoje'],
-  );
-  botaoDepositar.addEventListener('click', aoDepositar);
-  const valorGuardado = criar('p', { class: 'valor-guardado' }, [
-    formatarReais(resumo.guardado),
-  ]);
-  animarNumero(valorGuardado, resumo.guardado);
-  return criar('section', { class: 'cartao-progresso', 'aria-labelledby': 'titulo-guardado' }, [
-    criar('div', { class: 'cartao-progresso__topo' }, [
-      criar('div', { class: 'cartao-progresso__saldo' }, [
-        criar('h2', { class: 'rotulo rotulo--com-icone', id: 'titulo-guardado' }, [
-          criarIcone('moeda', 'icone rotulo__icone'),
-          'Guardado até agora',
-        ]),
-        valorGuardado,
-        criar('p', { class: 'contagem-valores' }, [
-          `${resumo.quantidadeRiscada} de ${resumo.quantidadeTotal} valores`,
-        ]),
+function montarTopoInicio(resumo: ResumoProgresso): HTMLElement {
+  return criar('header', { class: 'inicio-topo' }, [
+    criar('div', { class: 'inicio-topo__marca' }, [
+      criar('span', { class: 'inicio-topo__logo', 'aria-hidden': 'true' }, [
+        criarIcone('moeda', 'icone inicio-topo__logo-icone'),
       ]),
-      criar('div', { class: 'cartao-progresso__anel' }, [
-        criarAnelProgresso(resumo.percentual),
-        criar('p', { class: 'percentual-grade' }, [
-          `${formatarPercentual(resumo.percentual)} da grade`,
+      criar('div', { class: 'inicio-topo__texto' }, [
+        criar('h1', { class: 'inicio-topo__titulo' }, [resumo.nomeModo]),
+        criar('p', { class: 'inicio-topo__periodo' }, [
+          periodoDesafioInicio(resumo.dataInicio, resumo.dataFinal),
         ]),
       ]),
     ]),
-    botaoDepositar,
+  ]);
+}
+
+function montarCartaoSaldo(resumo: ResumoProgresso): HTMLElement {
+  const valorGuardado = criar('p', { class: 'inicio-saldo__valor' }, [
+    formatarReais(resumo.guardado),
+  ]);
+  animarNumero(valorGuardado, resumo.guardado);
+  return criar('section', { class: 'inicio-saldo', 'aria-labelledby': 'titulo-saldo' }, [
+    criar('h2', { class: 'inicio-saldo__rotulo', id: 'titulo-saldo' }, [
+      criarIcone('moeda', 'icone inicio-saldo__rotulo-icone'),
+      criar('span', {}, ['Saldo guardado']),
+    ]),
+    valorGuardado,
+    criar('p', { class: 'inicio-saldo__contagem' }, [
+      `${resumo.quantidadeRiscada} de ${resumo.quantidadeTotal} valores`,
+    ]),
+    criarIcone('moeda', 'icone inicio-saldo__marca-dagua'),
   ]);
 }
 
 function montarCartaoSequencia(resumo: ResumoProgresso): HTMLElement {
   const sequencia = resumo.sequencia;
   const conteudo: Array<Node | string> = [
-    criar('div', { class: 'cartao-gamificacao__cabecalho' }, [
-      criar('span', { class: 'cartao-gamificacao__icone cartao-gamificacao__icone--chama' }, [
-        criarIcone('chama', 'icone cartao-gamificacao__icone-svg icone--chama'),
-      ]),
-      criar('h2', { id: 'titulo-sequencia' }, ['Sua sequência']),
-    ]),
+    criar('h2', { class: 'oculto-visual', id: 'titulo-sequencia' }, ['Sua sequência']),
   ];
   if (sequencia === null) {
     conteudo.push(
-      criar('p', { class: 'motivo-sugestao cartao-gamificacao__texto' }, [
-        'Não conseguimos calcular sua sequência agora. Tente de novo em outro momento.',
+      criar('p', { class: 'inicio-sequencia__indisponivel' }, [
+        'Sequência indisponível agora. Tente de novo depois.',
       ]),
     );
   } else {
+    const congelamentos = sequencia.congelamentosDisponiveis;
     conteudo.push(
-      criar('p', { class: 'cartao-sequencia__valor' }, [
-        criar('strong', {}, [String(sequencia.sequenciaAtual)]),
-        criar('span', {}, [
-          pluralizar(sequencia.sequenciaAtual, 'dia seguido', 'dias seguidos'),
+      criar('div', { class: 'inicio-sequencia__linha' }, [
+        criar('span', { class: 'inicio-sequencia__chama', 'aria-hidden': 'true' }, [
+          criarIcone('chama', 'icone inicio-sequencia__chama-icone'),
+        ]),
+        criar('p', { class: 'inicio-sequencia__valor' }, [
+          criar('strong', {}, [String(sequencia.sequenciaAtual)]),
+          ' ',
+          criar('span', {}, [pluralizar(sequencia.sequenciaAtual, 'dia', 'dias')]),
         ]),
       ]),
-      criar('p', { class: 'cartao-sequencia__detalhe' }, [
-        criar('span', {}, [`recorde de ${formatarDias(sequencia.recorde)}`]),
-        criar('span', {}, [
-          `${sequencia.congelamentosDisponiveis} ${pluralizar(
-            sequencia.congelamentosDisponiveis,
-            'congelamento',
-            'congelamentos',
-          )}`,
+      criar('p', { class: 'inicio-sequencia__rotulo' }, ['de sequência']),
+      criar('div', { class: 'inicio-sequencia__detalhes' }, [
+        criar('p', {}, [`Recorde de ${formatarDias(sequencia.recorde)}`]),
+        criar('p', {}, [
+          `${congelamentos} ${pluralizar(congelamentos, 'congelamento', 'congelamentos')}`,
         ]),
       ]),
+      criar('p', { class: 'inicio-sequencia__incentivo' }, ['Siga no seu ritmo.']),
     );
   }
   return criar(
     'section',
-    {
-      class: 'card cartao-sequencia cartao-gamificacao',
-      'aria-labelledby': 'titulo-sequencia',
-    },
+    { class: 'inicio-sequencia', 'aria-labelledby': 'titulo-sequencia' },
     conteudo,
   );
+}
+
+function montarCartaoMedalhaInicio(resumo: ResumoProgresso): HTMLElement {
+  const destaque = montarDestaqueMedalha(resumo.conquista);
+  const percentual = percentualPorValores(
+    resumo.quantidadeRiscada,
+    resumo.quantidadeTotal,
+  );
+  const percentualTexto = formatarPercentual(percentual);
+  const contagem = `${resumo.quantidadeRiscada} de ${resumo.quantidadeTotal} valores`;
+  const textoMedalha: Array<Node | string> = [];
+  if (destaque.selo !== null) {
+    textoMedalha.push(criar('p', { class: 'inicio-medalha__selo' }, [destaque.selo]));
+  }
+  textoMedalha.push(
+    criar('h2', { class: 'inicio-medalha__nome', id: 'titulo-medalha-inicio' }, [
+      destaque.titulo,
+    ]),
+    criar('p', { class: 'inicio-medalha__detalhe' }, [destaque.detalhe]),
+  );
+  return criar(
+    'section',
+    { class: 'inicio-medalha', 'aria-labelledby': 'titulo-medalha-inicio' },
+    [
+      criar('div', { class: 'inicio-medalha__topo' }, [
+        criar('span', { class: 'inicio-medalha__medalha', 'aria-hidden': 'true' }, [
+          criar('span', {
+            class: 'inicio-medalha__fita inicio-medalha__fita--esquerda',
+          }),
+          criar('span', {
+            class: 'inicio-medalha__fita inicio-medalha__fita--direita',
+          }),
+          criar('span', { class: 'inicio-medalha__emblema' }, [
+            criarIcone('medalhas', 'icone inicio-medalha__emblema-icone'),
+          ]),
+        ]),
+        criar('div', { class: 'inicio-medalha__texto' }, textoMedalha),
+        criar('span', { class: 'inicio-nivel' }, [
+          criarIcone('trofeu', 'icone inicio-nivel__icone'),
+          criar('span', {}, [`Nível ${resumo.nivel.nivel}`]),
+        ]),
+      ]),
+      criar('div', { class: 'inicio-progresso' }, [
+        criar('div', { class: 'inicio-progresso__cabecalho' }, [
+          criar('p', { class: 'inicio-progresso__titulo' }, ['Progresso do desafio']),
+          criar('p', { class: 'inicio-progresso__percentual' }, [percentualTexto]),
+        ]),
+        criarBarraProgressoInicio(
+          percentual,
+          `${percentualTexto} da grade: ${contagem}`,
+        ),
+        criar('p', { class: 'inicio-progresso__legenda' }, [contagem]),
+      ]),
+    ],
+  );
+}
+
+function montarSecaoValoresInicio(
+  estado: EstadoPersistido,
+  hoje: DataCivil,
+  aoAbrirGrade: () => void,
+): HTMLElement {
+  const previa = montarPreviaValores(estado, hoje);
+  const botaoGrade = criar(
+    'button',
+    { type: 'button', class: 'inicio-valores__abrir' },
+    [
+      criarIcone('grade', 'icone inicio-valores__abrir-icone'),
+      criar('span', {}, ['Abrir grade']),
+    ],
+  );
+  botaoGrade.addEventListener('click', aoAbrirGrade);
+
+  const lista = criar(
+    'ul',
+    { class: 'inicio-valores__grade', 'aria-label': previa.rotuloAcessivel },
+    previa.celulas.map((celula) =>
+      criar(
+        'li',
+        {
+          class: `pilula-valor pilula-valor--${celula.estado}`,
+          'aria-label': rotuloCelula(celula),
+        },
+        [formatarReais(celula.valor)],
+      ),
+    ),
+  );
+
+  const conteudo: Array<Node | string> = [
+    criar('div', { class: 'inicio-valores__cabecalho' }, [
+      criar('div', { class: 'inicio-valores__titulos' }, [
+        criar(
+          'h2',
+          { class: 'inicio-valores__titulo', id: 'titulo-valores-inicio' },
+          ['Valores do desafio'],
+        ),
+        criar('p', { class: 'inicio-valores__faixa' }, [
+          faixaValoresInicio(estado.modo),
+        ]),
+      ]),
+      botaoGrade,
+    ]),
+    lista,
+  ];
+  const legenda = legendaPreviaValores(previa);
+  if (legenda !== null) {
+    conteudo.push(criar('p', { class: 'inicio-valores__legenda' }, [legenda]));
+  }
+  return criar(
+    'section',
+    { class: 'inicio-valores', 'aria-labelledby': 'titulo-valores-inicio' },
+    conteudo,
+  );
+}
+
+function montarBotaoGuardarHoje(aoDepositar: () => void): HTMLButtonElement {
+  const botao = criar(
+    'button',
+    { type: 'button', class: 'botao-guardar-hoje' },
+    [
+      criar('span', { class: 'botao-guardar-hoje__rotulo' }, ['Guardar hoje']),
+      criarIcone('seta', 'icone botao-guardar-hoje__icone'),
+    ],
+  );
+  botao.addEventListener('click', aoDepositar);
+  return botao;
 }
 
 function criarTrilhaNiveis(nivelAtual: number, nivelMaximo: number): HTMLElement {
@@ -821,21 +926,14 @@ function montarCartaoBackup(
 
 function montarConteudoInicio(
   resumo: ResumoProgresso,
+  estado: EstadoPersistido,
+  hoje: DataCivil,
   avisoGravacao: string | null,
   mensagemRetorno: string | null,
   aoDepositar: () => void,
+  aoAbrirGrade: () => void,
 ): HTMLElement {
-  const cabecalho = criar('header', { class: 'cabecalho cabecalho-progresso' }, [
-    criar('p', { class: 'marca' }, ['Desafio 365']),
-    criar('div', { class: 'cabecalho-progresso__titulo' }, [
-      criar('h1', {}, ['Seu progresso']),
-      criar('span', { class: 'selo-modo' }, [resumo.nomeModo]),
-    ]),
-    criar('p', { class: 'apoio' }, [
-      `De ${formatarDataParaTela(resumo.dataInicio)} a ${formatarDataParaTela(resumo.dataFinal)}.`,
-    ]),
-  ]);
-  const conteudo: Array<Node | string> = [cabecalho];
+  const conteudo: Array<Node | string> = [montarTopoInicio(resumo)];
   if (avisoGravacao !== null) {
     conteudo.push(
       criar('p', { class: 'aviso-salvamento', role: 'alert' }, [avisoGravacao]),
@@ -854,16 +952,18 @@ function montarConteudoInicio(
     );
   }
   conteudo.push(
-    montarCartaoProgresso(resumo, aoDepositar),
-    criar('div', { class: 'dupla-gamificacao' }, [
+    criar('div', { class: 'inicio-destaque' }, [
+      montarCartaoSaldo(resumo),
       montarCartaoSequencia(resumo),
-      montarCartaoNivel(resumo),
     ]),
+    montarCartaoMedalhaInicio(resumo),
+    montarSecaoValoresInicio(estado, hoje, aoAbrirGrade),
+    montarBotaoGuardarHoje(aoDepositar),
     criar('p', { class: 'aviso-dinheiro' }, [
       'Este aplicativo não é banco, não guarda seu dinheiro e não faz pagamentos. Ele apenas organiza o seu desafio; o depósito você faz na sua conta ou cofrinho.',
     ]),
   );
-  return criar('main', { class: 'shell tela-progresso' }, conteudo);
+  return criar('main', { class: 'shell tela-progresso tela-inicio' }, conteudo);
 }
 
 function montarItemMedalha(medalha: ResumoMedalha): HTMLElement {
@@ -1657,7 +1757,8 @@ export function iniciarApp(
     mensagemRetorno: string | null = null,
   ): void => {
     const medalhasAntes = estado.gamificacao.idsConquistasDesbloqueadas.length;
-    const aplicacao = aplicarSincronizacao(armazenamento, estado, hojeCivil(agora()));
+    const hoje = hojeCivil(agora());
+    const aplicacao = aplicarSincronizacao(armazenamento, estado, hoje);
     const medalhasNovas =
       aplicacao.estado.gamificacao.idsConquistasDesbloqueadas.length > medalhasAntes;
     const avisoGravacao =
@@ -1666,10 +1767,15 @@ export function iniciarApp(
         : null;
     const conteudo = montarConteudoInicio(
       aplicacao.resumo,
+      aplicacao.estado,
+      hoje,
       avisoGravacao,
       mensagemRetorno,
       () => {
         mostrarDeposito(aplicacao.estado);
+      },
+      () => {
+        mostrarGrade(aplicacao.estado);
       },
     );
     const shell = criarShell({
@@ -1691,7 +1797,7 @@ export function iniciarApp(
     window.scrollTo(0, 0);
     if (medalhasNovas) {
       cancelarFesta = dispararFestaVisual(
-        conteudo.querySelector<HTMLElement>('.cartao-progresso'),
+        conteudo.querySelector<HTMLElement>('.inicio-medalha'),
         'medalha',
       );
     }
