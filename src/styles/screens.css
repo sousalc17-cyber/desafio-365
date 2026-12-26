@@ -229,7 +229,7 @@ h2 {
   line-height: 1.5;
 }
 
-/* Botões */
+/* Botões — únicos elementos com vidro líquido (issue #18). */
 
 .botao-principal,
 .botao-secundario,
@@ -244,70 +244,90 @@ h2 {
   font-weight: 800;
   line-height: 1.25;
   text-align: center;
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
   transition:
     transform var(--transicao-rapida),
     background-color var(--transicao-rapida),
     border-color var(--transicao-rapida),
-    box-shadow var(--transicao-rapida);
+    box-shadow var(--transicao-rapida),
+    color var(--transicao-rapida);
 }
 
 .botao-principal {
   border: 1px solid var(--cor-acento-escuro);
-  background: var(--cor-acento);
+  background-color: var(--vidro-acao);
   color: var(--cor-texto);
-  box-shadow: var(--sombra-acao);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.58),
+    inset 0 -1px 0 rgba(120, 42, 16, 0.22),
+    0 10px 20px -14px var(--cor-sombra-acento),
+    0 1px 2px var(--cor-sombra);
 }
 
-.botao-principal:active {
+.botao-principal:not(:disabled):active {
   transform: translateY(1px);
-  background: var(--cor-acento-escuro);
+  background-color: var(--vidro-acao-ativa);
   color: var(--cor-superficie);
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 rgba(255, 253, 248, 0.28);
 }
 
 .botao-secundario {
   border: 1px solid var(--cor-borda-forte);
-  background: var(--cor-superficie);
+  background-color: var(--vidro-fundo);
   color: var(--cor-texto);
+  box-shadow: var(--vidro-realce), var(--vidro-sombra);
 }
 
 .botao-secundario:not(:disabled):active {
   transform: translateY(1px);
-  background: var(--cor-superficie-suave);
+  background-color: var(--vidro-fundo-pressionado);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .botao-secundario:disabled {
   border: 1px dashed var(--cor-borda);
-  background: var(--cor-fundo);
+  background-color: var(--cor-fundo);
   color: var(--cor-texto-suave);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   cursor: not-allowed;
 }
 
 .botao-perigo {
   border: 1px solid var(--cor-erro-escuro);
-  background: var(--cor-erro);
+  background-color: var(--vidro-perigo);
   color: var(--cor-superficie);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.36),
+    inset 0 -1px 0 rgba(40, 10, 5, 0.28),
+    0 10px 20px -14px rgba(95, 33, 25, 0.55);
 }
 
 .botao-perigo:active {
   transform: translateY(1px);
-  background: var(--cor-erro-escuro);
+  background-color: var(--vidro-perigo-ativa);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 248, 0.22);
 }
 
 @media (hover: hover) {
-  .botao-principal:hover {
-    background: var(--cor-acento-escuro);
+  .botao-principal:not(:disabled):hover {
+    background-color: var(--vidro-acao-ativa);
     color: var(--cor-superficie);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 253, 248, 0.28),
+      0 10px 20px -14px var(--cor-sombra-acento);
   }
 
   .botao-secundario:not(:disabled):hover,
   .botao-voltar:hover,
   .folha-grade__fechar:hover {
-    background: var(--cor-superficie-suave);
+    background-color: var(--vidro-fundo-forte);
   }
 
   .botao-perigo:hover {
-    background: var(--cor-erro-escuro);
+    background-color: var(--vidro-perigo-ativa);
   }
 
   .opcao-modo:hover:not(:has(input:checked)),
@@ -315,8 +335,9 @@ h2 {
     border-color: var(--cor-acento-escuro);
   }
 
-  .filtro-grade:not(.filtro-grade--ativo):hover {
-    background: var(--cor-superficie-suave);
+  .filtro-grade:not(.filtro-grade--ativo):hover,
+  .sinal-deposito:not(.sinal-deposito--ativo):hover {
+    background-color: var(--vidro-fundo-forte);
   }
 
   .celula-grade--livre:hover {
@@ -326,10 +347,6 @@ h2 {
 
   .celula-grade--sugerido:hover {
     background: var(--cor-superficie-acento-forte);
-  }
-
-  .sinal-deposito:not(.sinal-deposito--ativo):hover {
-    background: var(--cor-superficie-acento);
   }
 }
 
@@ -697,11 +714,14 @@ h2 {
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--cor-borda-forte);
   border-radius: var(--raio-botao);
-  background: var(--cor-superficie);
+  background-color: var(--vidro-fundo);
   color: var(--cor-texto);
   font-size: var(--texto-sm);
   font-weight: 700;
   line-height: 1.2;
+  box-shadow: var(--vidro-realce), var(--vidro-sombra);
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
   transition:
     background-color var(--transicao-rapida),
     transform var(--transicao-rapida);
@@ -709,7 +729,8 @@ h2 {
 
 .botao-voltar:active {
   transform: translateY(1px);
-  background: var(--cor-superficie-suave);
+  background-color: var(--vidro-fundo-pressionado);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .botao-voltar:focus-visible,
@@ -808,26 +829,36 @@ h2 {
   padding: 0.5rem 0.35rem;
   border: 1px solid var(--cor-borda-forte);
   border-radius: var(--raio-botao);
-  background: var(--cor-superficie);
+  background-color: var(--vidro-fundo);
   color: var(--cor-texto);
   font-size: var(--texto-sm);
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
+  box-shadow: var(--vidro-realce), var(--vidro-sombra);
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
   transition:
     background-color var(--transicao-rapida),
     border-color var(--transicao-rapida),
+    box-shadow var(--transicao-rapida),
     color var(--transicao-rapida);
 }
 
 .filtro-grade:not(.filtro-grade--ativo):active {
-  background: var(--cor-superficie-suave);
+  background-color: var(--vidro-fundo-pressionado);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .filtro-grade--ativo {
   border-color: var(--cor-texto);
-  background: var(--cor-texto);
+  background-color: var(--cor-texto);
   color: var(--cor-superficie);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.2),
+    0 6px 14px -10px var(--cor-sombra-forte);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .grade-filtro-status {
@@ -1020,7 +1051,7 @@ h2 {
 .folha-grade {
   position: fixed;
   inset: auto 0 0 0;
-  width: min(100%, 480px);
+  width: min(100%, 520px);
   max-width: 100%;
   max-height: 88dvh;
   margin: 0 auto;
@@ -1042,13 +1073,11 @@ h2 {
 }
 
 .folha-grade__conteudo {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--esp-3);
   max-height: 88dvh;
-  padding: calc(var(--esp-4) + 10px) var(--esp-4)
-    calc(var(--esp-4) + env(safe-area-inset-bottom));
+  padding: calc(var(--esp-4) + 10px) var(--esp-4) 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1068,22 +1097,27 @@ h2 {
   position: absolute;
   top: var(--esp-2);
   right: var(--esp-2);
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: var(--alvo-min);
   height: var(--alvo-min);
   padding: 0;
-  border: 1px solid var(--cor-borda);
+  border: 1px solid var(--cor-borda-forte);
   border-radius: var(--raio-pilula);
-  background: var(--cor-fundo);
+  background-color: var(--vidro-fundo);
   color: var(--cor-texto);
   font-size: var(--texto-lg);
   line-height: 1;
+  box-shadow: var(--vidro-realce), var(--vidro-sombra);
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
 }
 
 .folha-grade__fechar:active {
-  background: var(--cor-superficie-suave);
+  background-color: var(--vidro-fundo-pressionado);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .folha-grade__titulo {
@@ -1125,10 +1159,16 @@ h2 {
 }
 
 .folha-grade__acoes {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--esp-2);
-  margin-top: var(--esp-1);
+  margin: var(--esp-1) calc(-1 * var(--esp-4)) 0;
+  padding: var(--esp-3) var(--esp-4) calc(var(--esp-4) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--cor-borda);
+  background-color: var(--cor-superficie);
 }
 
 /* Fluxo Depositar hoje e celebração */
@@ -1191,16 +1231,21 @@ h2 {
   min-width: 0;
   min-height: var(--alvo-min);
   padding: 0.5rem 0.25rem;
-  border: 1px solid transparent;
+  border: 1px solid var(--cor-borda);
   border-radius: var(--raio-pilula);
-  background: transparent;
+  background-color: var(--vidro-fundo);
   color: var(--cor-texto);
   font-size: var(--texto-sm);
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
+  box-shadow: var(--vidro-realce);
+  -webkit-backdrop-filter: var(--vidro-desfoque);
+  backdrop-filter: var(--vidro-desfoque);
   transition:
     background-color var(--transicao-rapida),
+    border-color var(--transicao-rapida),
+    box-shadow var(--transicao-rapida),
     color var(--transicao-rapida);
 }
 
@@ -1209,10 +1254,20 @@ h2 {
   outline-offset: 2px;
 }
 
+.sinal-deposito:not(.sinal-deposito--ativo):active {
+  background-color: var(--vidro-fundo-pressionado);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
 .sinal-deposito--ativo {
   border-color: var(--cor-texto);
-  background: var(--cor-texto);
+  background-color: var(--cor-texto);
   color: var(--cor-superficie);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.2),
+    0 6px 14px -10px var(--cor-sombra-forte);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .sugestao-deposito {
@@ -1289,6 +1344,8 @@ h2 {
   background: var(--cor-fundo);
   color: var(--cor-texto-suave);
   box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   cursor: not-allowed;
 }
 
@@ -1728,8 +1785,146 @@ h2 {
   }
 }
 
+/* Responsividade — issue #18 */
+
+@media (max-width: 380px) {
+  .grade-valores {
+    gap: 6px;
+    padding: 5px;
+  }
+
+  .celula-grade {
+    padding: 0.3rem 0.1rem;
+  }
+}
+
 @media (min-width: 420px) {
   .shell {
     padding: var(--esp-6) var(--esp-5) var(--esp-7);
+  }
+
+  .grade-valores {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .grade-deposito {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Tablet em pé (~768px): coluna mais larga, grade de 8 colunas e formulário em 2 colunas. */
+@media (min-width: 720px) {
+  .shell {
+    max-width: 680px;
+    padding: 36px 32px 56px;
+  }
+
+  .formulario {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--esp-5);
+    row-gap: var(--esp-5);
+    align-items: stretch;
+  }
+
+  .formulario > .campo-grupo,
+  .formulario > .resumo-datas,
+  .formulario > .aviso-dinheiro,
+  .formulario > .campo-erro,
+  .formulario > .botao-principal {
+    grid-column: 1 / -1;
+  }
+
+  .formulario > .campo {
+    height: 100%;
+  }
+
+  .formulario > .campo input {
+    margin-top: auto;
+  }
+
+  .grade-valores,
+  .grade-deposito {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .celula-grade {
+    min-height: 56px;
+    padding: 0.35rem 0.25rem;
+  }
+
+  .celula-grade__valor {
+    font-size: 0.8125rem;
+  }
+
+  .celula-grade__marca {
+    font-size: 0.6875rem;
+  }
+
+  .folha-grade__acoes {
+    flex-direction: row;
+  }
+
+  .folha-grade__acoes > * {
+    flex: 1 1 0;
+  }
+}
+
+@media (min-width: 480px) {
+  .legenda-grade {
+    gap: var(--esp-2) var(--esp-4);
+  }
+
+  .conteudo-deposito .acoes-deposito {
+    flex-direction: row;
+  }
+
+  .conteudo-deposito .acoes-deposito > button {
+    flex: 1 1 0;
+  }
+}
+
+/* Ações do depósito em barra fixa no celular e no tablet: o botão principal fica sempre alcançável. */
+@media (max-width: 899px) {
+  .tela-deposito:has(.acoes-deposito) {
+    padding-bottom: calc(132px + var(--esp-6) + env(safe-area-inset-bottom));
+  }
+
+  .tela-deposito .acoes-deposito {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 15;
+    padding: var(--esp-3) max(var(--esp-4), calc((100% - 480px) / 2 + var(--esp-5)))
+      calc(var(--esp-3) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--cor-borda);
+    background-color: var(--cor-fundo);
+    box-shadow: 0 -10px 24px -20px var(--cor-sombra-forte);
+  }
+}
+
+@media (min-width: 420px) and (max-width: 719px) {
+  .tela-deposito .acoes-deposito {
+    padding-inline: max(var(--esp-5), calc((100% - 480px) / 2 + var(--esp-5)));
+  }
+}
+
+@media (min-width: 480px) and (max-width: 899px) {
+  .tela-deposito:has(.acoes-deposito) {
+    padding-bottom: calc(74px + var(--esp-6) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 720px) and (max-width: 899px) {
+  .tela-deposito .acoes-deposito {
+    padding-inline: max(var(--esp-6), calc((100% - 680px) / 2 + var(--esp-6)));
+  }
+}
+
+/* Tela larga: a sidebar ocupa 280px e a grade passa a 10 colunas. */
+@media (min-width: 1200px) {
+  .grade-valores,
+  .grade-deposito {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 }

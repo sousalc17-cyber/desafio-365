@@ -95,4 +95,52 @@
 
   /* Toque */
   --alvo-min: 44px;
+
+  /*
+   * Vidro líquido — só nos botões (issue #18).
+   * Fundo translúcido + realce na borda superior + desfoque curto.
+   * Contrastes AA conferidos sobre superfície (#fffdf8) e fundo (#f6f1e7):
+   * texto #232d28 / ação translúcida ≈ 5,3:1
+   * superfície #fffdf8 / ação pressionada translúcida ≈ 5,6:1
+   * superfície #fffdf8 / perigo translúcido ≈ 7,4:1
+   */
+  --vidro-fundo: rgba(255, 253, 248, 0.58);
+  --vidro-fundo-forte: rgba(255, 253, 248, 0.86);
+  --vidro-fundo-pressionado: rgba(240, 234, 223, 0.9);
+  --vidro-acao: rgba(238, 108, 47, 0.86);
+  --vidro-acao-ativa: rgba(168, 58, 23, 0.94);
+  --vidro-perigo: rgba(124, 47, 36, 0.92);
+  --vidro-perigo-ativa: rgba(95, 33, 25, 0.96);
+  --vidro-realce:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(35, 45, 40, 0.08);
+  --vidro-sombra: 0 8px 18px -12px rgba(35, 45, 40, 0.38);
+  --vidro-desfoque: blur(14px) saturate(140%);
+}
+
+/* Sem desfoque de fundo ou com transparência reduzida, o vidro vira cor sólida. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --vidro-fundo: var(--cor-superficie);
+    --vidro-fundo-forte: var(--cor-superficie);
+    --vidro-fundo-pressionado: var(--cor-superficie-suave);
+    --vidro-acao: var(--cor-acento);
+    --vidro-acao-ativa: var(--cor-acento-escuro);
+    --vidro-perigo: var(--cor-erro);
+    --vidro-perigo-ativa: var(--cor-erro-escuro);
+    --vidro-desfoque: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --vidro-fundo: var(--cor-superficie);
+    --vidro-fundo-forte: var(--cor-superficie);
+    --vidro-fundo-pressionado: var(--cor-superficie-suave);
+    --vidro-acao: var(--cor-acento);
+    --vidro-acao-ativa: var(--cor-acento-escuro);
+    --vidro-perigo: var(--cor-erro);
+    --vidro-perigo-ativa: var(--cor-erro-escuro);
+    --vidro-desfoque: none;
+  }
 }
